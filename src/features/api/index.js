@@ -1,7 +1,6 @@
 import axios from "axios";
 import { setLogout } from "../auth/authSlice";
 
-
 let store; // injection du store
 
 export const injectStore = (_store) => {
@@ -9,8 +8,7 @@ export const injectStore = (_store) => {
 };
 
 const API = axios.create({
-  //baseURL: "http://localhost:5000",
-  baseURL: "https://academix-api-2zw7.onrender.com"
+  baseURL: "",
 });
 
 /* ================================================= */
@@ -35,7 +33,7 @@ API.interceptors.request.use(
 
     return req;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 /* ================================================= */
@@ -58,7 +56,7 @@ API.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 /* ================================================= */
@@ -67,95 +65,80 @@ API.interceptors.response.use(
 
 export const login = (formData) => API.post("/api/auth/login", formData);
 
-
 /* ================================================= */
 /* CYCLE */
 /* ================================================= */
 
-export const addCycle = (data) =>
-  API.post("/api/cycle/add", data);
+export const addCycle = (data) => API.post("/api/cycle/add", data);
 
-export const getAllCycle = () =>
-  API.get("/api/cycle/all");
+export const getAllCycle = (params = {}) =>
+  API.get("/api/cycle/all", { params });
 
-export const getCycleById = (id) =>
-  API.get(`/api/cycle/${id}`);
+export const getCycleById = (id) => API.get(`/api/cycle/${id}`);
+
+export const updateCycle = (id, data) => API.patch(`/api/cycle/${id}`, data);
+
+export const disableCycle = (id) => API.patch(`/api/cycle/${id}/disable`);
+
+export const enableCycle = (id) => API.patch(`/api/cycle/${id}/enable`);
+
+export const deleteCycle = (id) => API.delete(`/api/cycle/${id}`);
 
 /* ================================================= */
 /* SECTION */
 /* ================================================= */
 
-export const addSection = (data) =>
-  API.post("/api/section/add", data);
+export const addSection = (data) => API.post("/api/section/add", data);
 
-export const getAllSections = () =>
-  API.get("/api/section/all");
+export const getAllSections = () => API.get("/api/section/all");
 
-export const getSectionById = (id) =>
-  API.get(`/api/section/${id}`); 
-
+export const getSectionById = (id) => API.get(`/api/section/${id}`);
 
 /* ================================================= */
 /* OPTION */
 /* ================================================= */
 
-export const addNewOption = (data) =>
-  API.post("/api/option/add", data);
+export const addNewOption = (data) => API.post("/api/option/add", data);
 
-export const getAllOptions = () =>
-  API.get("/api/option/all");
+export const getAllOptions = () => API.get("/api/option/all");
 
-export const getOptionById = (id) =>
-  API.get("/api/option/all");
+export const getOptionById = (id) => API.get("/api/option/all");
 
 /* ================================================= */
 /* CLASSROOM */
 /* ================================================= */
 
-export const addNewClassroom = (data) =>
-  API.post("/api/classroom/add", data);
+export const addNewClassroom = (data) => API.post("/api/classroom/add", data);
 
-export const getAllClassrooms = () =>
-  API.get("/api/classroom/all");
-
-
-
+export const getAllClassrooms = () => API.get("/api/classroom/all");
 
 /* ================================================= */
 /* YEAR */
 /* ================================================= */
 
-export const addYear = (data) =>
-  API.post("/api/year/add", data);
+export const addYear = (data) => API.post("/api/year/add", data);
 
-export const getAllYears = () =>
-  API.get("/api/year/all");
+export const getAllYears = () => API.get("/api/year/all");
 
 /* ================================================= */
 /* FEES */
 /* ================================================= */
 
-export const addNewFees = (data) =>
-  API.post("/api/fees/add", data);
+export const addNewFees = (data) => API.post("/api/fees/add", data);
 
-export const getAllFees = () =>
-  API.get("/api/fees/all");
+export const getAllFees = () => API.get("/api/fees/all");
 
 /* ================================================= */
 /* USER */
 /* ================================================= */
 
-export const addUser = (data) =>
-  API.post("/api/user/add-user", data);
+export const addUser = (data) => API.post("/api/user/add-user", data);
 
-export const getAllUsers = () =>
-  API.get("/api/user/all_users");
+export const getAllUsers = () => API.get("/api/user/all_users");
 
-export const getSchoolUsers = () =>
-  API.get("/api/user/school-users");
+export const getSchoolUsers = () => API.get("/api/user/school-users");
 
-export const getUser = (id) =>
-  API.get(`/api/user/${id}`);
+export const getUser = (id) => API.get(`/api/user/${id}`);
 
 /* ================================================= */
 /* STUDENT */
@@ -168,59 +151,34 @@ export const getAllStudets = () => API.get("/api/student/all");
 export const getStudents = (id) => API.get(`/api/student/${id}`);
 
 /* ================================================= */
-/* CYCLE */
-/* ================================================= */
-
-export const addNewClycle = (data) =>
-  API.post("/api/cycle/add", data);
-
-export const getAllCycles = () =>
-  API.get("/api/cycle/all");
-
-
-export const getCycle = (id) =>
-  API.get(`/api/cycle/${id}`);
-
-
-
-/* ================================================= */
 /* REGISTER */
 /* ================================================= */
 
-export const addRegister = (data) =>
-  API.post("/api/register/add", data);
+export const addRegister = (data) => API.post("/api/register/add", data);
 
-export const allRegisters = () =>
-  API.get("/api/register/all");
+export const allRegisters = () => API.get("/api/register/all");
 
-export const registersNoFeePaid = () =>
-  API.get("/api/register/all-no-feepaid");
+export const registersNoFeePaid = () => API.get("/api/register/all-no-feepaid");
 
-export const getRegister = (id) =>
-  API.get(`/api/register/${id}`); 
-
+export const getRegister = (id) => API.get(`/api/register/${id}`);
 
 /* ================================================= */
 /* REGISTER  PAID*/
 /* ================================================= */
 
-export const addRegisterPaid = (FormData) => API.post("/api/regiser-fee-paid/add", FormData)
+export const addRegisterPaid = (FormData) =>
+  API.post("/api/regiser-fee-paid/add", FormData);
 
-;
+export const allRegistersPaid = () => API.get("/api/regiser-fee-paid/all");
 
-export const allRegistersPaid = () =>
-  API.get("/api/regiser-fee-paid/all");
-
-export const getRegisterRecu = (id) =>
-  API.get(`/api/regiser-fee-paid/${id}`); 
+export const getRegisterRecu = (id) => API.get(`/api/regiser-fee-paid/${id}`);
 
 /* ================================================= */
 /* PAYMENT*/
 /* ================================================= */
 
-export const AllCurrentPaid = () => API.get("/api/payment/current")
+export const AllCurrentPaid = () => API.get("/api/payment/current");
 
-export const AllPayments = () => API.get("/api/payment/all")
-
+export const AllPayments = () => API.get("/api/payment/all");
 
 export default API;

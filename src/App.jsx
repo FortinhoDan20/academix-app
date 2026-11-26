@@ -30,6 +30,7 @@ import DetailsSchool from "./pages/school/DetailsSchool";
 /* CYCLE */
 import Cycle from "./pages/cycle/Cycle";
 import AddCycle from "./pages/cycle/AddCycle";
+import EditCycle from "./pages/cycle/EditCycle";
 
 /* SECTION */
 import Section from "./pages/section/Section";
@@ -150,6 +151,7 @@ useEffect(() => {
           {/* CYCLE */}
           <Route path="/cycle-list" element={<Cycle />} />
           <Route path="/add-cycle" element={<AddCycle />} />
+          <Route path="/edit-cycle/:id" element={<EditCycle />} />
 
           {/* SECTION */}
           <Route path="/section-list" element={<Section />} />

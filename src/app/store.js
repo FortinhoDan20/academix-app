@@ -1,15 +1,19 @@
+
 import { configureStore } from "@reduxjs/toolkit";
+
 import authReducer from "../features/auth/authSlice";
-import cycleReducer from "../features/cycle/cycleSlice"
-import sectionReducer from "../features/section/sectionSlice"
-import optionReducer from "../features/option/optionSlice"
-import classroomReducer from "../features/classroom/classroomSlice"
-import feesReducer from "../features/fees/feesSlice"
-import yearReducer from "../features/year/yearSlice"
-import userReducer from "../features/user/userSlice"
-import studentReducer from "../features/student/studentSlice"
-import registerReducer from "../features/register/registerSlice"
-import paymentReducer from "../features/payment/paymentSlice"
+import cycleReducer from "../features/cycle/cycleSlice";
+import sectionReducer from "../features/section/sectionSlice";
+import optionReducer from "../features/option/optionSlice";
+import classroomReducer from "../features/classroom/classroomSlice";
+import feesReducer from "../features/fees/feesSlice";
+import yearReducer from "../features/year/yearSlice";
+import userReducer from "../features/user/userSlice";
+import studentReducer from "../features/student/studentSlice";
+import registerReducer from "../features/register/registerSlice";
+import paymentReducer from "../features/payment/paymentSlice";
+
+import { injectStore } from "../features/api";
 
 const store = configureStore({
   reducer: {
@@ -23,8 +27,10 @@ const store = configureStore({
     user: userReducer,
     student: studentReducer,
     register: registerReducer,
-    payment: paymentReducer
+    payment: paymentReducer,
   },
 });
+
+injectStore(store);
 
 export default store;
