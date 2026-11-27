@@ -90,9 +90,21 @@ export const deleteCycle = (id) => API.delete(`/api/cycle/${id}`);
 
 export const addSection = (data) => API.post("/api/section/add", data);
 
-export const getAllSections = () => API.get("/api/section/all");
+export const getAllSections = (params = {}) =>
+  API.get("/api/section/all", { params });
 
 export const getSectionById = (id) => API.get(`/api/section/${id}`);
+
+export const updateSection = (id, data) =>
+  API.patch(`/api/section/${id}`, data);
+
+export const disableSection = (id) =>
+  API.patch(`/api/section/${id}/disable`);
+
+export const enableSection = (id) =>
+  API.patch(`/api/section/${id}/enable`);
+
+export const deleteSection = (id) => API.delete(`/api/section/${id}`);
 
 /* ================================================= */
 /* OPTION */

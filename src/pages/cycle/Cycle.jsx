@@ -16,6 +16,7 @@ import { Listbox } from "@headlessui/react";
 import { motion } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import {
+  addNewCycle,
   getAllCycle,
   disableCycle,
   enableCycle,
@@ -45,6 +46,9 @@ const Cycle = () => {
   const [cycleActionMessage, setCycleActionMessage] = useState("");
   const [cycleToEdit, setCycleToEdit] = useState(null);
   const [editCycleName, setEditCycleName] = useState("");
+  const [isAddCycleModalOpen, setIsAddCycleModalOpen] = useState(false);
+  const [newCycleName, setNewCycleName] = useState("");
+  const [newCycleType, setNewCycleType] = useState("");
 
   const { cycles, loading, error } = useSelector((state) => state.cycle);
 
@@ -163,7 +167,7 @@ const Cycle = () => {
       await dispatch(
         updateCycle({
           id: cycleToEdit._id,
-          data: { name: trimmedName },
+          formData: { name: trimmedName },
         }),
       ).unwrap();
 
@@ -181,6 +185,47 @@ const Cycle = () => {
       console.error("Erreur lors de la modification du cycle :", error);
     }
   };
+
+  const handleOpenAddCycleModal = () => {
+  setNewCycleName("");
+  setNewCycleType("");
+  setIsAddCycleModalOpen(true);
+};
+const handleAddCycle = async () => {
+  const trimmedName = newCycleName.trim();
+
+  if (trimmedName.length < 2 || !newCycleType) {
+    return;
+  }
+
+  try {
+    await dispatch(
+      addNewCycle({
+        name: trimmedName,
+        type: newCycleType,
+      })
+    ).unwrap();
+
+    setIsAddCycleModalOpen(false);
+    setNewCycleName("");
+    setNewCycleType("");
+
+    setCycleActionMessage(
+      `${trimmedName} a été créé avec succès.`
+    );
+
+    dispatch(getAllCycle({ includeInactive: true }));
+
+    setTimeout(() => {
+      setCycleActionMessage("");
+    }, 4000);
+
+  } catch (error) {
+    console.error("Erreur lors de la création du cycle :", error);
+    console.error("Erreur lors de la création du cycle :", error);
+alert("Erreur lors de la création du cycle : " + error);
+  }
+};
 
   /* ================= LOADING ================= */
   if (loading) {
@@ -215,7 +260,7 @@ const Cycle = () => {
         </div>
 
         <button
-          onClick={() => navigate("/add-cycle")}
+          onClick={handleOpenAddCycleModal}
           className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl shadow-lg shadow-blue-600/20 transition-all duration-200 hover:-translate-y-0.5"
         >
           <Plus className="w-5 h-5" />
@@ -841,6 +886,137 @@ const Cycle = () => {
           </div>
         </div>
       )}
+
+      {/* MODAL DE CRÉATION D'UN CYCLE */}
+{isAddCycleModalOpen && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl dark:bg-gray-800">
+
+      {/* HEADER */}
+      <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-blue-100 p-2 dark:bg-blue-900/30">
+            <School className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          </div>
+
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Ajouter un cycle
+            </h2>
+
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Créer un nouveau cycle scolaire
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsAddCycleModalOpen(false);
+            setNewCycleName("");
+            setNewCycleType("");
+          }}
+          className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 dark:hover:bg-gray-700"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* FORMULAIRE */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleAddCycle();
+        }}
+        className="space-y-5 p-6"
+      >
+        {/* NOM DU CYCLE */}
+        <div>
+          <label
+            htmlFor="newCycleName"
+            className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Nom du cycle
+          </label>
+
+          <input
+            id="newCycleName"
+            type="text"
+            value={newCycleName}
+            onChange={(e) => setNewCycleName(e.target.value)}
+            placeholder="Ex : Primaire"
+            maxLength={100}
+            required
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+          />
+
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            2 à 100 caractères.
+          </p>
+        </div>
+
+        {/* TYPE DU CYCLE */}
+        <div>
+          <label
+            htmlFor="newCycleType"
+            className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Type de cycle
+          </label>
+
+          <select
+            id="newCycleType"
+            value={newCycleType}
+            onChange={(e) => setNewCycleType(e.target.value)}
+            required
+            className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+          >
+            <option value="">Sélectionner un type</option>
+            <option value="MATERNELLE">Maternelle</option>
+            <option value="PRIMAIRE">Primaire</option>
+            <option value="SECONDAIRE">Secondaire</option>
+          </select>
+
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            Le type est standardisé et ne pourra pas être modifié après la création.
+          </p>
+        </div>
+
+        {/* ACTIONS */}
+        <div className="flex justify-end gap-3 pt-2">
+
+          {/* ANNULER */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsAddCycleModalOpen(false);
+              setNewCycleName("");
+              setNewCycleType("");
+            }}
+            className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            Annuler
+          </button>
+
+          {/* CRÉER */}
+          <button
+            type="submit"
+            disabled={
+              newCycleName.trim().length < 2 ||
+              newCycleName.trim().length > 100 ||
+              !newCycleType
+            }
+            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Créer le cycle
+          </button>
+
+        </div>
+      </form>
+    </div>
+  </div>
+)}
     </div>
   );
 };
