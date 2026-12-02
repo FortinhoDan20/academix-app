@@ -1,25 +1,30 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as api from "../api";
 
+
+
+
 export const addNewStudent = createAsyncThunk(
   "student/add",
-  async ({ finalData, formValue, navigate, toast }, { rejectWithValue }) => {
+  async (
+    { finalData, navigate, toast },
+    { rejectWithValue },
+  ) => {
     try {
       const response = await api.addStudent(finalData);
 
       toast.success(response.data.message);
 
       setTimeout(() => {
-        navigate("/add-new-student");
-        window.location.reload();
+        navigate("/students");
       }, 1500);
-
-      /* ================= RETURN DATA ================= */
 
       return response.data;
     } catch (error) {
       const message =
-        error.response?.data?.message || error.message || "Erreur serveur";
+        error.response?.data?.message ||
+        error.message ||
+        "Une erreur est survenue lors de l'admission.";
 
       toast.error(message);
 
@@ -27,6 +32,7 @@ export const addNewStudent = createAsyncThunk(
     }
   },
 );
+
 
 export const getAllStudents = createAsyncThunk(
   "student/all",

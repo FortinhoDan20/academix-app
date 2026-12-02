@@ -2,36 +2,44 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as api from "../api";
 
 
-export const addRegistration = createAsyncThunk("register/add",  async ({ finalData, navigate, toast }, { rejectWithValue }) => {
-    
-        try {
-         
-        
-          const response = await api.addRegister(finalData);    
-    
-          toast.success(
-            response.data.message
-          );
-        
-          navigate("/list-inscrit");
-    
-          /* ================= RETURN DATA ================= */
-    
-          return response.data;
-    
-        } catch (error) {
 
-          const message =
-            error.response?.data?.message ||
-            error.message ||
-            "Erreur serveur";
-    
-          toast.error(message);
-    
-          return rejectWithValue(message);
-        }
-      
-})
+export const addRegistration = createAsyncThunk(
+  "register/add",
+  async (
+    {
+      finalData,
+      navigate,
+      toast,
+      redirectTo = "/list-inscrit",
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await api.addRegister(finalData);
+
+      toast?.success(
+        response.data.message || "Inscription enregistrée avec succès."
+      );
+
+      // Navigation facultative
+      if (navigate && redirectTo) {
+        navigate(redirectTo);
+      }
+
+      return response.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Erreur serveur";
+
+      toast?.error(message);
+
+      return rejectWithValue(message);
+    }
+  }
+);
+
 
 
 export const getAllRegisters = createAsyncThunk("register/all", async(_, { rejectWithValue }) => {

@@ -29,24 +29,18 @@ import DetailsSchool from "./pages/school/DetailsSchool";
 
 /* CYCLE */
 import Cycle from "./pages/cycle/Cycle";
-import AddCycle from "./pages/cycle/AddCycle";
-import EditCycle from "./pages/cycle/EditCycle";
 
 /* SECTION */
 import Section from "./pages/section/Section";
-import AddSection from "./pages/section/AddSection";
 
 /* OPTION */
 import Option from "./pages/option/Option";
-import AddOption from "./pages/option/AddOption";
 
 /* CLASSROOM */
 import Classrroom from "./pages/classroom/Classrroom";
-import AddClassroom from "./pages/classroom/AddClassroom";
 
 /* FEES */
 import Fees from "./pages/fees/Fees";
-import AddFees from "./pages/fees/AddFees";
 
 /* PAYMENT */
 import NewPaid from "./pages/payment/NewPaid";
@@ -77,6 +71,7 @@ import Receipt from "./pages/payment/Receipt";
 import VerifyReceipt from "./pages/payment/VerifyReceipt";
 import ListCurrentPaid from "./pages/payment/ListCurrentPaid";
 import PaymentReport from "./pages/rapportPDF/PaymentReport";
+import ClassGroup from "./pages/classroom/ClassGroup";
 
 function App() {
   const location = useLocation();
@@ -150,24 +145,19 @@ useEffect(() => {
 
           {/* CYCLE */}
           <Route path="/cycle-list" element={<Cycle />} />
-          <Route path="/add-cycle" element={<AddCycle />} />
-          <Route path="/edit-cycle/:id" element={<EditCycle />} />
 
           {/* SECTION */}
           <Route path="/section-list" element={<Section />} />
-          <Route path="/add-section" element={<AddSection />} />
 
           {/* OPTION */}
           <Route path="/option-list" element={<Option />} />
-          <Route path="/add-option" element={<AddOption />} />
 
           {/* CLASSROOM */}
           <Route path="/classroom-list" element={<Classrroom />} />
-          <Route path="/add-classroom" element={<AddClassroom />} />
+          <Route path="/classroom-group" element={<ClassGroup />} />
 
           {/* FEES */}
           <Route path="/fees-list" element={<Fees />} />
-          <Route path="/add-fees" element={<AddFees />} />
 
           {/* PAYMENT */}
           <Route path="/add-new-paid" element={<NewPaid />} />

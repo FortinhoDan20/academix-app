@@ -98,11 +98,9 @@ export const getSectionById = (id) => API.get(`/api/section/${id}`);
 export const updateSection = (id, data) =>
   API.patch(`/api/section/${id}`, data);
 
-export const disableSection = (id) =>
-  API.patch(`/api/section/${id}/disable`);
+export const disableSection = (id) => API.patch(`/api/section/${id}/disable`);
 
-export const enableSection = (id) =>
-  API.patch(`/api/section/${id}/enable`);
+export const enableSection = (id) => API.patch(`/api/section/${id}/enable`);
 
 export const deleteSection = (id) => API.delete(`/api/section/${id}`);
 
@@ -112,9 +110,27 @@ export const deleteSection = (id) => API.delete(`/api/section/${id}`);
 
 export const addNewOption = (data) => API.post("/api/option/add", data);
 
-export const getAllOptions = () => API.get("/api/option/all");
+export const getAllOptions = () =>
+  API.get("/api/option/all", {
+    params: {
+      includeInactive: true,
+    },
+  });
 
-export const getOptionById = (id) => API.get("/api/option/all");
+// Récupérer les options d'une section
+export const getOptionById = (id) => API.get(`/api/option/all/${id}`);
+
+// Récupérer une option précise
+export const getOption = (id) => API.get(`/api/option/${id}`);
+
+// Modifier une option
+export const updateOption = (id, data) => API.patch(`/api/option/${id}`, data);
+
+// Désactiver une option
+export const disableOption = (id) => API.patch(`/api/option/${id}/disable`);
+
+// Réactiver une option
+export const enableOption = (id) => API.patch(`/api/option/${id}/enable`);
 
 /* ================================================= */
 /* CLASSROOM */
@@ -124,13 +140,43 @@ export const addNewClassroom = (data) => API.post("/api/classroom/add", data);
 
 export const getAllClassrooms = () => API.get("/api/classroom/all");
 
+export const updateClassroom = (id, data) =>
+  API.patch(`/api/classroom/${id}`, data);
+
+export const disableClassroom = (id) =>
+  API.patch(`/api/classroom/${id}/disable`);
+
+export const enableClassroom = (id) => API.patch(`/api/classroom/${id}/enable`);
+
+
+ // =================================================
+ // CLASS GROUP API
+ // =================================================
+
+export const addNewClassGroup = (data) =>
+  API.post("/api/class-group/add", data);
+
+export const getAllClassGroups = (filters = {}) =>
+  API.get("/api/class-group/all", { params: filters });
+
+export const updateClassGroup = (id, data) =>
+  API.patch(`/api/class-group/${id}`, data);
+
+export const disableClassGroup = (id) =>
+  API.patch(`/api/class-group/${id}/disable`);
+
+export const enableClassGroup = (id) =>
+  API.patch(`/api/class-group/${id}/enable`);
+
+
+
 /* ================================================= */
 /* YEAR */
 /* ================================================= */
 
-export const addYear = (data) => API.post("/api/year/add", data);
+export const addYear = (data) => API.post("/api/school-year/add", data);
 
-export const getAllYears = () => API.get("/api/year/all");
+export const getAllYears = () => API.get("/api/school-year/all");
 
 /* ================================================= */
 /* FEES */
@@ -156,23 +202,68 @@ export const getUser = (id) => API.get(`/api/user/${id}`);
 /* STUDENT */
 /* ================================================= */
 
+// Ajouter un nouvel élève
 export const addStudent = (data) => API.post("/api/student/add", data);
 
-export const getAllStudets = () => API.get("/api/student/all");
+// Récupérer tous les élèves de l'établissement
+export const getAllStudents = () => API.get("/api/student/all");
 
-export const getStudents = (id) => API.get(`/api/student/${id}`);
+// Alias temporaire pour préserver les anciens imports
+export const getAllStudets = getAllStudents;
+
+// Récupérer un élève par ID
+export const getStudentById = (id) => API.get(`/api/student/${id}`);
+
+// Alias temporaire pour préserver les anciens imports
+export const getStudents = getStudentById;
+
+// Rechercher un élève pour une réinscription
+export const searchStudents = (search) => API.get("/api/student/search", { params: { search }, });
+
+// Modifier le dossier d'un élève
+export const updateStudent = (id, data) => API.patch(`/api/student/${id}`, data);
+
 
 /* ================================================= */
 /* REGISTER */
 /* ================================================= */
 
-export const addRegister = (data) => API.post("/api/register/add", data);
-
+// Toutes les inscriptions
 export const allRegisters = () => API.get("/api/register/all");
 
-export const registersNoFeePaid = () => API.get("/api/register/all-no-feepaid");
+// Statistiques des inscriptions
+export const getRegistrationStats = () => API.get("/api/register/stats");
 
-export const getRegister = (id) => API.get(`/api/register/${id}`);
+// Inscriptions d'un étudiant
+export const getRegistrationsByStudent = (studentId) => API.get(`/api/register/student/${studentId}`);
+
+// Inscriptions d'une classe
+export const getRegistrationsByClassGroup = (classGroupId) => API.get(`/api/register/class-group/${classGroupId}`);
+
+// Créer une inscription ou réinscription
+export const createRegistration = (data) => API.post("/api/register", data);
+
+// Modifier une inscription
+export const updateRegistration = (registrationId, data) => API.put(`/api/register/${registrationId}`, data);
+
+// Détails d'une inscription
+export const getRegister = (registrationId) => API.get(`/api/register/${registrationId}`);
+
+// Suspendre une inscription
+export const suspendRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/suspend`);
+
+// Réactiver une inscription
+export const reactivateRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/reactivate`);
+
+// Annuler une inscription
+export const cancelRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/cancel`);
+
+// Terminer une inscription
+export const completeRegistration = (registrationId) =>API.patch(`/api/register/${registrationId}/complete`);
+
+
+
+
 
 /* ================================================= */
 /* REGISTER  PAID*/
@@ -192,5 +283,41 @@ export const getRegisterRecu = (id) => API.get(`/api/regiser-fee-paid/${id}`);
 export const AllCurrentPaid = () => API.get("/api/payment/current");
 
 export const AllPayments = () => API.get("/api/payment/all");
+
+
+
+/* ================================================= */
+/* FILE UPLOAD */
+/* ================================================= */
+
+
+export const uploadFileToCloudinary = (
+  file,
+  category,
+  onProgress,
+) => {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  return API.post(
+    `/api/upload-file/${category}`,
+    formData,
+    {
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) {
+          const percentCompleted = Math.round(
+            (progressEvent.loaded * 100) /
+              progressEvent.total,
+          );
+
+          onProgress?.(percentCompleted);
+        }
+      },
+    },
+  );
+};
+
+
 
 export default API;

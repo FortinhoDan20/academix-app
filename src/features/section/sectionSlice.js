@@ -15,8 +15,7 @@ const getErrorMessage = (error) =>
 /* CREATION D'UNE SECTION */
 /* ================================================= */
 
-export const addNewSection = createAsyncThunk(
-  "section/add",
+export const addNewSection = createAsyncThunk("section/add",
   async (formData, { rejectWithValue }) => {
     try {
       const response = await api.addSection(formData);
