@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://academix-app-673b.onrender.com',
+        target: 'https://academix-api-2zw7.onrender.com',
         //target: 'http://localhost:5000',
         changeOrigin: true,
       },
