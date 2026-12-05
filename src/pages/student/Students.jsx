@@ -32,6 +32,7 @@ import { getAllClassGroups } from "../../features/classroom/classGroupSlice";
 import { getAllSection } from "../../features/section/sectionSlice";
 import { getAllOptionsBySection } from "../../features/option/optionSlice";
 import { uploadFile } from "../../features/upload/UploadFileSlice";
+import { createRegistration } from "../../features/register/registerSlice";
 
 // =============================
 // CONFIGURATION
@@ -176,12 +177,16 @@ export default function StudentsERPUX() {
   // MODALS
   // =============================
   const [newStudentOpen, setNewStudentOpen] = useState(false);
-  const [reRegisterStudent, setReRegisterStudent] = useState(null);
-  const [reRegisterLoading, setReRegisterLoading] = useState(false);
+  const [reRegisterStudent, setReRegisterStudent] = useState(null); 
   const [admissionFiles, setAdmissionFiles] = useState({
     attestation: null,
     bulletin: null,
   });
+
+const registerActionLoading = useSelector(
+  (state) => state.register?.actionLoading ?? false,
+);
+
 
   // =============================
   // REDUX
@@ -411,51 +416,40 @@ export default function StudentsERPUX() {
   // VALIDATION AVANT ENREGISTREMENT
   // =============================
 
+  const handleReRegisterSubmit = async () => {
+    if (registerActionLoading) return;
 
-const handleReRegisterSubmit = async () => {
-  // 1. Validation du formulaire
-  if (!validateReRegisterForm()) {
-    return;
-  }
+    if (!validateReRegisterForm()) {
+      return;
+    }
 
-  // 2. Préparation du payload complet
-  const reRegisterData = {
-    studentId: reRegisterStudent._id,
-    yearId: reRegisterForm.schoolYearId,
-    cycleId: reRegisterForm.cycleId,
-    subCycle: reRegisterForm.subCycle || null,
-    sectionId: reRegisterForm.sectionId || null,
-    optionId: reRegisterForm.optionId || null,
-    classGroupId: reRegisterForm.classGroupId,
+    const reRegisterData = {
+      studentId: reRegisterStudent._id,
+      yearId: reRegisterForm.schoolYearId,
+      cycleId: reRegisterForm.cycleId,
+      subCycle: reRegisterForm.subCycle || null,
+      sectionId: reRegisterForm.sectionId || null,
+      optionId: reRegisterForm.optionId || null,
+      classGroupId: reRegisterForm.classGroupId,
+    };
+
+    try {
+      await dispatch(createRegistration(reRegisterData)).unwrap();
+
+      toast.success("Réinscription effectuée avec succès.");
+
+      closeReRegister();
+
+      // Actualiser le répertoire des élèves
+      dispatch(getAllStudents());
+    } catch (error) {
+      toast.error(
+        typeof error === "string"
+          ? error
+          : error?.message || "Échec de la réinscription.",
+      );
+    }
   };
-
-  try {
-    // 3. Activation du chargement
-    setReRegisterLoading(true);
-
-    // 4. Envoi du payload complet au backend
-    await dispatch(createRegistration(reRegisterData)).unwrap();
-
-    // 5. Confirmation
-    toast.success("Réinscription effectuée avec succès.");
-
-    // 6. Fermeture du formulaire
-    closeReRegister();
-
-    // 7. Actualisation de la liste des élèves
-    dispatch(getAllStudents());
-  } catch (error) {
-    toast.error(
-      error?.message ||
-        error ||
-        "Une erreur est survenue lors de la réinscription.",
-    );
-  } finally {
-    // 8. Fin du chargement
-    setReRegisterLoading(false);
-  }
-};
-
 
   // =============================
   // MODIFICATION DES CHAMPS
@@ -618,7 +612,7 @@ const handleReRegisterSubmit = async () => {
       // SECONDARY: HUMANITIES
       if (studentForm.subCycle === "HUMANITIES") {
         return (
-          group.subCycle === "HUMANITIES" &&
+          group.subCycle === "HUMANITIE" &&
           getId(group.sectionId) === studentForm.sectionId &&
           getId(group.optionId) === studentForm.optionId
         );
@@ -1856,7 +1850,7 @@ const handleReRegisterSubmit = async () => {
                         disabled={
                           !studentForm.schoolYearId ||
                           !studentForm.cycleId ||
-                          (studentForm.subCycle === "HUMANITIES" &&
+                          (studentForm.subCycle === "HUMANITIE" &&
                             (!studentForm.sectionId ||
                               !studentForm.optionId)) ||
                           (() => {
@@ -1898,7 +1892,7 @@ const handleReRegisterSubmit = async () => {
                       </select>
 
                       {/* MESSAGE HUMANITÉS */}
-                      {studentForm.subCycle === "HUMANITIES" &&
+                      {studentForm.subCycle === "HUMANITIE" &&
                         (!studentForm.sectionId || !studentForm.optionId) && (
                           <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
                             Veuillez sélectionner la section et l'option avant
@@ -1937,7 +1931,7 @@ const handleReRegisterSubmit = async () => {
                         studentForm.cycleId &&
                         filteredClassGroups.length === 0 &&
                         !(
-                          studentForm.subCycle === "HUMANITIES" &&
+                          studentForm.subCycle === "HUMANITIE" &&
                           (!studentForm.sectionId || !studentForm.optionId)
                         ) &&
                         !(
@@ -2730,11 +2724,21 @@ const handleReRegisterSubmit = async () => {
 
               <button
                 type="button"
+                disabled={registerActionLoading}
                 onClick={handleReRegisterSubmit}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <RefreshCcw size={17} />
-                Préparer la réinscription
+                {registerActionLoading ? (
+                  <>
+                    <LoaderCircle size={17} className="animate-spin" />
+                    Réinscription en cours...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCcw size={17} />
+                    Confirmer la réinscription
+                  </>
+                )}
               </button>
             </div>
           </div>

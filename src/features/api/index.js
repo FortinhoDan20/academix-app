@@ -229,60 +229,93 @@ export const updateStudent = (id, data) => API.patch(`/api/student/${id}`, data)
 /* ================================================= */
 
 // Toutes les inscriptions
-export const allRegisters = () => API.get("/api/register/all");
+export const allRegisters = (params = {}) =>
+  API.get("/api/register/all", { params });
+
+// Inscriptions dont les frais d'inscription ne sont pas payés
+export const allRegistersNoFeePaid = () =>
+  API.get("/api/register/no-registration-fee-paid");
 
 // Statistiques des inscriptions
-export const getRegistrationStats = () => API.get("/api/register/stats");
+export const getRegistrationStats = () =>
+  API.get("/api/register/stats");
 
 // Inscriptions d'un étudiant
-export const getRegistrationsByStudent = (studentId) => API.get(`/api/register/student/${studentId}`);
+export const getRegistrationsByStudent = (studentId) =>
+  API.get(`/api/register/student/${studentId}`);
 
 // Inscriptions d'une classe
-export const getRegistrationsByClassGroup = (classGroupId) => API.get(`/api/register/class-group/${classGroupId}`);
+export const getRegistrationsByClassGroup = (classGroupId) =>
+  API.get(`/api/register/class-group/${classGroupId}`);
 
 // Créer une inscription ou réinscription
-export const createRegistration = (data) => API.post("/api/register", data);
+export const createRegistration = (data) =>
+  API.post("/api/register", data);
 
 // Modifier une inscription
-export const updateRegistration = (registrationId, data) => API.put(`/api/register/${registrationId}`, data);
+export const updateRegistration = (registrationId, data) =>
+  API.put(`/api/register/${registrationId}`, data);
 
 // Détails d'une inscription
-export const getRegister = (registrationId) => API.get(`/api/register/${registrationId}`);
+export const getRegister = (registrationId) =>
+  API.get(`/api/register/${registrationId}`);
 
 // Suspendre une inscription
-export const suspendRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/suspend`);
+export const suspendRegistration = (registrationId) =>
+  API.patch(`/api/register/${registrationId}/suspend`);
 
 // Réactiver une inscription
-export const reactivateRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/reactivate`);
+export const reactivateRegistration = (registrationId) =>
+  API.patch(`/api/register/${registrationId}/reactivate`);
 
 // Annuler une inscription
-export const cancelRegistration = (registrationId) => API.patch(`/api/register/${registrationId}/cancel`);
+export const cancelRegistration = (registrationId) =>
+  API.patch(`/api/register/${registrationId}/cancel`);
 
 // Terminer une inscription
-export const completeRegistration = (registrationId) =>API.patch(`/api/register/${registrationId}/complete`);
+export const completeRegistration = (registrationId) =>
+  API.patch(`/api/register/${registrationId}/complete`);
 
 
 
-
-
-/* ================================================= */
-/* REGISTER  PAID*/
-/* ================================================= */
-
-export const addRegisterPaid = (FormData) =>
-  API.post("/api/regiser-fee-paid/add", FormData);
-
-export const allRegistersPaid = () => API.get("/api/regiser-fee-paid/all");
-
-export const getRegisterRecu = (id) => API.get(`/api/regiser-fee-paid/${id}`);
 
 /* ================================================= */
 /* PAYMENT*/
 /* ================================================= */
 
-export const AllCurrentPaid = () => API.get("/api/payment/current");
 
-export const AllPayments = () => API.get("/api/payment/all");
+/* ================================================= */
+/* PAYMENT */
+/* ================================================= */
+
+// Créer un paiement : inscription ou frais scolaires
+export const addPayment = (data) =>
+  API.post("/api/payment", data);
+
+// Alias temporaire pour conserver la compatibilité
+// avec PaymentModal.jsx qui utilise encore addRegisterPaid
+export const addRegisterPaid = addPayment;
+
+// Récupérer tous les paiements de l'établissement
+export const allPayments = (params = {}) =>
+  API.get("/api/payment/all", { params });
+
+// Récupérer les paiements de l'année scolaire courante
+export const currentPayments = () =>
+  API.get("/api/payment/current");
+
+// Récupérer les détails d'un paiement
+export const getPaymentById = (paymentId) =>
+  API.get(`/api/payment/${paymentId}`);
+
+// Récupérer l'historique des paiements d'une inscription
+export const getStudentPaymentHistory = (registerId) =>
+  API.get(`/api/payment/register/${registerId}/history`);
+
+// Alias pour les anciens appels frontend
+export const AllPayments = allPayments;
+export const AllCurrentPaid = currentPayments;
+export const getRegisterRecu = getPaymentById;
 
 
 

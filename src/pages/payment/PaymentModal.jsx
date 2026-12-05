@@ -1,28 +1,32 @@
+
 import { useState } from "react";
-import axios from "axios";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { newRegisterPaid } from "../../features/payment/paymentSlice";
+
+import {
+  newRegisterPaid,
+  newPaid,
+} from "../../features/payment/paymentSlice";
+
 import {
   X,
   CreditCard,
-  LucideLoader2,
   CheckCircle2,
   CalendarDays,
   Wallet,
+  Loader2,
 } from "lucide-react";
-import { Loader2 } from "lucide-react";
 
 const PaymentModal = ({ open, onClose, student }) => {
-  const [amountPaid, setamountPaid] = useState("");
-  const [month, setMonth] = useState("");
-  const [paymentMode, setPaymentMode] = useState("mensuel");
-  const [tranche, setTranche] = useState("");
-  const [loading, setLoading] = useState(false);
-
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  const [amountPaid, setAmountPaid] = useState("");
+  const [month, setMonth] = useState("");
+  const [paymentMode, setPaymentMode] = useState("MONTHLY");
+  const [tranche, setTranche] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const months = [
     "Janvier",
@@ -39,39 +43,121 @@ const PaymentModal = ({ open, onClose, student }) => {
     "Décembre",
   ];
 
-  if (!open) return null;
+  // Si les frais d'inscription sont déjà payés,
+  // le paiement concerne les frais scolaires.
+  const isTuitionPayment = student?.registrationFeePaid === true;
 
-    const handleSubmit = async (e) => {
-      e.preventDefault();
+  const expectedAmount = Number(
+    isTuitionPayment
+      ? student?.reste
+      : student?.fraisInscription
+  );
 
-      if (!amountPaid || amountPaid <= 0) {
-        toast.error("Veuillez entrer un montant valide");
-        return;
-      }
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-      setLoading(true);
+    if (!student?._id) {
+      toast.error("Aucune inscription sélectionnée.");
+      return;
+    }
 
-      const typeFee = student?.registrationFeePaid
-        ? "frais scolaire"
-        : "inscription";
+    const amount = Number(amountPaid);
 
-      const FormData = {
-        registerId: student?._id,
-        amountPaid: Number(amountPaid),
-        typeFee,
-        paymentMode,
-        month: month ? Number(month) : null,
-        tranche: tranche || null
-      };
+    if (!amountPaid || !Number.isFinite(amount) || amount <= 0) {
+      toast.error("Veuillez entrer un montant valide.");
+      return;
+    }
 
+    if (!Number.isFinite(expectedAmount) || expectedAmount <= 0) {
+      toast.error("Aucun montant restant à payer.");
+      return;
+    }
 
+    // Validation des frais d'inscription
+    if (!isTuitionPayment && amount !== expectedAmount) {
+      toast.error(
+        "Les frais d'inscription doivent être payés intégralement."
+      );
+      return;
+    }
 
-      dispatch(newRegisterPaid({ FormData, navigate, toast }));
+    // Validation du montant des frais scolaires
+    if (isTuitionPayment && amount > expectedAmount) {
+      toast.error("Le montant versé dépasse le reste à payer.");
+      return;
+    }
+
+    if (isTuitionPayment && paymentMode === "MONTHLY" && !month) {
+      toast.error("Veuillez sélectionner le mois de paiement.");
+      return;
+    }
+
+    if (isTuitionPayment && paymentMode === "INSTALLMENT" && !tranche) {
+      toast.error("Veuillez sélectionner la tranche de paiement.");
+      return;
+    }
+
+    // Construction des données selon le type de paiement
+    const FormData = {
+      registerId: student._id,
+      amountPaid: amount,
+
+      feeType: isTuitionPayment ? "TUITION" : "REGISTRATION",
+
+      paymentMode: isTuitionPayment ? paymentMode : "CASH",
+
+      month:
+        isTuitionPayment && paymentMode === "MONTHLY"
+          ? Number(month)
+          : null,
+
+      tranche:
+        isTuitionPayment && paymentMode === "INSTALLMENT"
+          ? tranche
+          : null,
     };
 
+    console.log("PAYMENT DATA :", FormData);
+
+    try {
+      setLoading(true);
+
+      if (isTuitionPayment) {
+        await dispatch(
+          newPaid({ FormData, navigate, toast })
+        ).unwrap();
+      } else {
+        await dispatch(
+          newRegisterPaid({ FormData, navigate, toast })
+        ).unwrap();
+      }
+
+      // Réinitialisation du formulaire
+      setAmountPaid("");
+      setMonth("");
+      setPaymentMode("MONTHLY");
+      setTranche("");
+
+      onClose();
+    } catch (error) {
+      console.error("ERREUR ENCAISSEMENT :", error);
+
+      toast.error(
+        typeof error === "string"
+          ? error
+          : error?.message || "Échec de l'enregistrement du paiement."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!open) return null;
+
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white w-full max-w-xl rounded-3xl shadow-2xl p-6 relative">
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="bg-white w-full max-w-xl rounded-3xl shadow-2xl p-6 relative max-h-[95vh] overflow-y-auto">
+
         {/* HEADER */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -81,17 +167,20 @@ const PaymentModal = ({ open, onClose, student }) => {
 
             <div>
               <h2 className="font-bold text-xl">Encaissement</h2>
+
               <p className="text-sm text-gray-500">
-                {student?.registrationFeePaid === true
-                  ? "Paiement des Frais scolaire"
-                  : "Paiement des Frais d'inscription"}
+                {isTuitionPayment
+                  ? "Paiement des frais scolaires"
+                  : "Paiement des frais d'inscription"}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="text-gray-500 hover:text-red-500"
+            disabled={loading}
+            className="text-gray-500 hover:text-red-500 disabled:opacity-50"
           >
             <X />
           </button>
@@ -99,11 +188,15 @@ const PaymentModal = ({ open, onClose, student }) => {
 
         {/* FORM */}
         <form className="space-y-4" onSubmit={handleSubmit}>
+
+          {/* INFORMATIONS ÉLÈVE */}
           <div className="grid md:grid-cols-2 gap-4">
+
             <div>
               <label className="block mb-1 text-sm font-medium">
                 Matricule
               </label>
+
               <input
                 value={student?.studentId?.matricule || ""}
                 readOnly
@@ -112,39 +205,55 @@ const PaymentModal = ({ open, onClose, student }) => {
             </div>
 
             <div>
-              <label className="block mb-1 text-sm font-medium">Classe</label>
+              <label className="block mb-1 text-sm font-medium">
+                Groupe pédagogique
+              </label>
+
               <input
-                value={`${student?.classroomId?.name || ""} ${student?.cycleId?.name || ""}`}
+                value={student?.classGroupId?.name || ""}
                 readOnly
                 className="w-full border rounded-xl p-3 bg-gray-100"
               />
             </div>
+
           </div>
 
+          {/* NOM ÉLÈVE */}
           <div>
-            <label className="block mb-1 text-sm font-medium">Élève</label>
+            <label className="block mb-1 text-sm font-medium">
+              Élève
+            </label>
+
             <input
-              value={`${student?.studentId?.nom || ""} ${student?.studentId?.postnom || ""} ${student?.studentId?.prenom || ""}`}
+              value={[
+                student?.studentId?.nom,
+                student?.studentId?.postnom,
+                student?.studentId?.prenom,
+              ]
+                .filter(Boolean)
+                .join(" ")}
               readOnly
               className="w-full border rounded-xl p-3 bg-gray-100"
             />
           </div>
 
-          {/* hidden id */}
-          <input type="hidden" value={student?._id || ""} readOnly />
+          {/* ID INSCRIPTION */}
+          <input
+            type="hidden"
+            value={student?._id || ""}
+            readOnly
+          />
 
+          {/* MONTANTS */}
           <div className="grid md:grid-cols-2 gap-4">
+
             <div>
               <label className="block mb-1 text-sm font-medium">
-                Montant à payer $
+                Montant restant à payer $
               </label>
 
               <input
-                value={
-                  student?.registrationFeePaid
-                    ? student?.reste
-                    : student?.fraisInscription
-                }
+                value={Number.isFinite(expectedAmount) ? expectedAmount : ""}
                 readOnly
                 className="w-full border rounded-xl p-3 bg-gray-100"
               />
@@ -152,44 +261,58 @@ const PaymentModal = ({ open, onClose, student }) => {
 
             <div>
               <label className="block mb-1 text-sm font-medium">
-                Montant versé
+                Montant versé $
               </label>
+
               <input
                 type="number"
+                min="0"
+                step="0.01"
                 placeholder="0"
                 value={amountPaid}
-                onChange={(e) => setamountPaid(e.target.value)}
+                onChange={(e) => setAmountPaid(e.target.value)}
                 className="w-full border rounded-xl p-3"
+                disabled={loading}
               />
             </div>
+
           </div>
-          {student?.registrationFeePaid && (
+
+          {/* MODE DE PAIEMENT : FRAIS SCOLAIRES */}
+          {isTuitionPayment && (
             <div className="space-y-3">
+
               <label className="block text-sm font-semibold text-gray-700">
                 Mode de paiement
               </label>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Paiement mensuel */}
+
+                {/* PAIEMENT MENSUEL */}
                 <label
                   className={`relative flex items-center gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200
-                ${
-                  paymentMode === "mensuel"
-                    ? "border-sky-600 bg-sky-50 shadow-md"
-                    : "border-gray-200 hover:border-sky-300 hover:bg-gray-50"
-                }`}
+                    ${
+                      paymentMode === "MONTHLY"
+                        ? "border-sky-600 bg-sky-50 shadow-md"
+                        : "border-gray-200 hover:border-sky-300 hover:bg-gray-50"
+                    }`}
                 >
                   <input
                     type="radio"
-                    value="mensuel"
-                    checked={paymentMode === "mensuel"}
-                    onChange={(e) => setPaymentMode(e.target.value)}
+                    name="paymentMode"
+                    value="MONTHLY"
+                    checked={paymentMode === "MONTHLY"}
+                    onChange={(e) => {
+                      setPaymentMode(e.target.value);
+                      setTranche("");
+                    }}
                     className="hidden"
+                    disabled={loading}
                   />
 
                   <div
                     className={`p-3 rounded-xl ${
-                      paymentMode === "mensuel"
+                      paymentMode === "MONTHLY"
                         ? "bg-sky-600 text-white"
                         : "bg-gray-100 text-gray-600"
                     }`}
@@ -201,38 +324,44 @@ const PaymentModal = ({ open, onClose, student }) => {
                     <h3 className="font-semibold text-gray-900">
                       Paiement mensuel
                     </h3>
+
                     <p className="text-sm text-gray-500">
                       Régler les frais mois par mois.
                     </p>
                   </div>
 
-                  {paymentMode === "mensuel" && (
+                  {paymentMode === "MONTHLY" && (
                     <div className="w-5 h-5 rounded-full bg-sky-600 flex items-center justify-center">
-                      <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                      <div className="w-2.5 h-2.5 bg-white rounded-full" />
                     </div>
                   )}
                 </label>
 
-                {/* Paiement par tranche */}
+                {/* PAIEMENT PAR TRANCHE */}
                 <label
                   className={`relative flex items-center gap-4 p-4 rounded-2xl border-2 cursor-pointer transition-all duration-200
-                  ${
-                    paymentMode === "tranche"
-                      ? "border-emerald-600 bg-emerald-50 shadow-md"
-                      : "border-gray-200 hover:border-emerald-300 hover:bg-gray-50"
-                  }`}
+                    ${
+                      paymentMode === "INSTALLMENT"
+                        ? "border-emerald-600 bg-emerald-50 shadow-md"
+                        : "border-gray-200 hover:border-emerald-300 hover:bg-gray-50"
+                    }`}
                 >
                   <input
                     type="radio"
-                    value="tranche"
-                    checked={paymentMode === "tranche"}
-                    onChange={(e) => setPaymentMode(e.target.value)}
+                    name="paymentMode"
+                    value="INSTALLMENT"
+                    checked={paymentMode === "INSTALLMENT"}
+                    onChange={(e) => {
+                      setPaymentMode(e.target.value);
+                      setMonth("");
+                    }}
                     className="hidden"
+                    disabled={loading}
                   />
 
                   <div
                     className={`p-3 rounded-xl ${
-                      paymentMode === "tranche"
+                      paymentMode === "INSTALLMENT"
                         ? "bg-emerald-600 text-white"
                         : "bg-gray-100 text-gray-600"
                     }`}
@@ -244,21 +373,25 @@ const PaymentModal = ({ open, onClose, student }) => {
                     <h3 className="font-semibold text-gray-900">
                       Paiement par tranche
                     </h3>
+
                     <p className="text-sm text-gray-500">
                       Régler les frais en plusieurs tranches.
                     </p>
                   </div>
 
-                  {paymentMode === "tranche" && (
+                  {paymentMode === "INSTALLMENT" && (
                     <div className="w-5 h-5 rounded-full bg-emerald-600 flex items-center justify-center">
-                      <div className="w-2.5 h-2.5 bg-white rounded-full"></div>
+                      <div className="w-2.5 h-2.5 bg-white rounded-full" />
                     </div>
                   )}
                 </label>
+
               </div>
             </div>
           )}
-          {student?.registrationFeePaid && paymentMode === "mensuel" && (
+
+          {/* SÉLECTION DU MOIS */}
+          {isTuitionPayment && paymentMode === "MONTHLY" && (
             <div>
               <label className="block mb-1 text-sm font-medium">
                 Mois de paiement
@@ -268,6 +401,7 @@ const PaymentModal = ({ open, onClose, student }) => {
                 className="w-full border rounded-xl p-3"
                 value={month}
                 onChange={(e) => setMonth(e.target.value)}
+                disabled={loading}
               >
                 <option value="">Choisir le mois</option>
 
@@ -280,7 +414,8 @@ const PaymentModal = ({ open, onClose, student }) => {
             </div>
           )}
 
-          {student?.registrationFeePaid && paymentMode === "tranche" && (
+          {/* SÉLECTION DE LA TRANCHE */}
+          {isTuitionPayment && paymentMode === "INSTALLMENT" && (
             <div>
               <label className="block mb-1 text-sm font-medium">
                 Tranche de paiement
@@ -290,9 +425,9 @@ const PaymentModal = ({ open, onClose, student }) => {
                 className="w-full border rounded-xl p-3"
                 value={tranche}
                 onChange={(e) => setTranche(e.target.value)}
+                disabled={loading}
               >
                 <option value="">Choisir la tranche</option>
-
                 <option value="1ère tranche">1ère tranche</option>
                 <option value="2ème tranche">2ème tranche</option>
                 <option value="3ème tranche">3ème tranche</option>
@@ -300,6 +435,7 @@ const PaymentModal = ({ open, onClose, student }) => {
             </div>
           )}
 
+          {/* MOTIF */}
           <div>
             <label className="block mb-1 text-sm font-medium">
               Motif de paiement
@@ -307,8 +443,8 @@ const PaymentModal = ({ open, onClose, student }) => {
 
             <input
               value={
-                student?.registrationFeePaid === true
-                  ? "Frais scolaire"
+                isTuitionPayment
+                  ? "Frais scolaires"
                   : "Frais d'inscription"
               }
               readOnly
@@ -316,7 +452,9 @@ const PaymentModal = ({ open, onClose, student }) => {
             />
           </div>
 
+          {/* ACTIONS */}
           <div className="flex items-center justify-end gap-4 pt-8 border-t border-gray-200">
+
             <button
               type="button"
               onClick={onClose}
@@ -344,6 +482,7 @@ const PaymentModal = ({ open, onClose, student }) => {
                 </>
               )}
             </button>
+
           </div>
         </form>
       </div>

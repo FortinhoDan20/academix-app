@@ -11,515 +11,344 @@ import {
 import PaymentModal from "./PaymentModal";
 import { useDispatch } from "react-redux";
 import { useSelector } from "react-redux";
-import { allRegistersNofeePaid } from "../../features/register/registerSlice";
+import { allRegistersNofeePaid, selectRegistersNoFeePaid } from "../../features/register/registerSlice";
 
 const ListNoFeePaid = () => {
+  const [search, setSearch] = useState("");
+  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
+  const [selectedCycle, setSelectedCycle] = useState("");
+  const [openModal, setOpenModal] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const today = new Date().toLocaleDateString("fr-FR");
+  const registersNoFeePaid = useSelector(selectRegistersNoFeePaid);
+  const loading = useSelector((state) => state.register.loading);
+  const error = useSelector((state) => state.register.error);
+  const registers = Array.isArray(registersNoFeePaid) ? registersNoFeePaid : [];
 
+  const dispatch = useDispatch();
 
-const [search, setSearch] = useState("");
-const [selectedClass, setSelectedClass] = useState("");
-const [selectedYear, setSelectedYear] = useState("");
-const [selectedCycle, setSelectedCycle] = useState("");
-const [openModal, setOpenModal] = useState(false);
-const [selectedStudent, setSelectedStudent] = useState(null);
-const { registers, loading, error } = useSelector((state) => state.register);
-const [currentPage, setCurrentPage] = useState(1);
-const today = new Date().toLocaleDateString("fr-FR");
+  const getClassName = (registration) =>
+    registration?.classGroupId?.classroomId?.name || "—";
 
-  
+  const getCycleName = (registration) =>
+    registration?.classGroupId?.cycleId?.name || "—";
 
-const dispatch = useDispatch();
+  const getYearName = (registration) => registration?.yearId?.year || "—";
 
-
-const itemsPerPage = 5;
-
-const classes = [
+  const classes = [
     ...new Set(
       registers
-        ?.map((student) => student?.classroomId?.name)
-        .filter(Boolean)
+        .map((registration) => getClassName(registration))
+        .filter((name) => name !== "—"),
     ),
   ];
 
-const years = [
-  ...new Set(
-    registers
-      ?.map((student) => student?.yearId?.year)
-      .filter(Boolean)
-  ),
-];
+  const years = [
+    ...new Set(
+      registers
+        .map((registration) => getYearName(registration))
+        .filter((year) => year !== "—"),
+    ),
+  ];
 
-const cycles = [
-  ...new Set(
-    registers
-      ?.map((student) => student?.cycleId?.name)
-      .filter(Boolean)
-  ),
-];
+  const cycles = [
+    ...new Set(
+      registers
+        .map((registration) => getCycleName(registration))
+        .filter((cycle) => cycle !== "—"),
+    ),
+  ];
 
- 
-const filteredStudents = useMemo(() => {
-  return registers.filter((student) => {
-    const searchValue = search.toLowerCase();
+  const filteredStudents = useMemo(() => {
+    const searchValue = search.trim().toLowerCase();
 
-    const matchSearch =
-      student?.studentId?.nom
-        ?.toLowerCase()
-        ?.includes(searchValue) ||
-      student?.studentId?.postnom
-        ?.toLowerCase()
-        ?.includes(searchValue) ||
-      student?.studentId?.prenom
-        ?.toLowerCase()
-        ?.includes(searchValue) ||
-      student?.studentId?.matricule
-        ?.toLowerCase()
-        ?.includes(searchValue);
+    return registers.filter((registration) => {
+      const student = registration?.studentId;
 
-    const matchClass =
-      !selectedClass ||
-      student?.classroomId?.name === selectedClass;
+      const fullName = [
+        student?.nom,
+        student?.postnom,
+        student?.prenom,
+        student?.matricule,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
 
-    const matchYear =
-      !selectedYear ||
-      student?.yearId?.year === selectedYear;
+      const matchSearch = fullName.includes(searchValue);
 
-    const matchCycle =
-      !selectedCycle ||
-      student?.cycleId?.name === selectedCycle;
+      const matchClass =
+        !selectedClass || getClassName(registration) === selectedClass;
+
+      const matchYear =
+        !selectedYear || String(getYearName(registration)) === selectedYear;
+
+      const matchCycle =
+        !selectedCycle || getCycleName(registration) === selectedCycle;
+
+      return matchSearch && matchClass && matchYear && matchCycle;
+    });
+  }, [registers, search, selectedClass, selectedYear, selectedCycle]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedClass, selectedYear, selectedCycle]);
+
+  const itemsPerPage = 5;
+
+  const waitingCount = registers.length;
+
+  const todayCount = registers.filter((registration) => {
+    const registrationDate =
+      registration?.registerDate || registration?.createdAt;
 
     return (
-      matchSearch &&
-      matchClass &&
-      matchYear &&
-      matchCycle
+      registrationDate &&
+      moment(registrationDate).isValid() &&
+      moment(registrationDate).isSame(moment(), "day")
     );
-  });
-}, [
-  registers,
-  search,
-  selectedClass,
-  selectedYear,
-  selectedCycle,
-]);
+  }).length;
 
-useEffect(() => {
-  setCurrentPage(1);
-}, [
-  search,
-  selectedClass,
-  selectedYear,
-  selectedCycle,
-]);
+  const filteredCount = filteredStudents.length;
 
-const totalPages = Math.ceil(
-  filteredStudents.length / itemsPerPage
-);
+  const totalAmountExpected = filteredStudents.reduce(
+    (total, registration) =>
+      total + Number(registration?.fraisInscription || 0),
+    0,
+  );
 
-const startIndex =
-  (currentPage - 1) * itemsPerPage;
+  const totalPages = Math.ceil(filteredCount / itemsPerPage);
 
-const currentStudents = filteredStudents.slice(
-  startIndex,
-  startIndex + itemsPerPage
-);
+  const safeCurrentPage = Math.min(currentPage, Math.max(totalPages, 1));
 
-const waitingCount = registers.length;
+  const startIndex = (safeCurrentPage - 1) * itemsPerPage;
 
-const todayCount = registers.filter(
-  (student) =>
-    moment(student.createdAt).format("YYYY-MM-DD") ===
-    moment().format("YYYY-MM-DD")
-).length;
+  const currentStudents = filteredStudents.slice(
+    startIndex,
+    startIndex + itemsPerPage,
+  );
 
-const filteredCount = filteredStudents.length;
+  useEffect(() => {
+    dispatch(allRegistersNofeePaid());
+  }, [dispatch]);
+  const hasFilters = Boolean(search || selectedClass || selectedYear || selectedCycle);
+  const resetFilters = () => {
+    setSearch("");
+    setSelectedClass("");
+    setSelectedYear("");
+    setSelectedCycle("");
+  };
 
-const totalAmountExpected = filteredStudents.reduce(
-  (total, student) =>
-    total + Number(student?.fraisInscription || 0),
-  
-  0
-);
-
-
-useEffect(() => {
-      dispatch(allRegistersNofeePaid());
-
-    }, [dispatch]);
   return (
-    <div className="p-6 bg-gray-100 min-h-screen">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-cyan-50 px-4 py-6 md:px-7">
       <PaymentModal
         open={openModal}
         student={selectedStudent}
         onClose={() => setOpenModal(false)}
       />
-      {/* HEADER */}
 
-     <div className="bg-white rounded-3xl shadow-sm p-6 mb-6">
+      <div className="mx-auto max-w-[1500px] space-y-6">
+        <header className="relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-700 via-blue-700 to-cyan-600 p-5 text-white shadow-lg shadow-blue-900/10 md:flex-row md:items-center md:justify-between md:p-7">
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-sm font-bold tracking-wider text-cyan-100">
+              <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_0_4px_rgba(103,232,249,0.18)]" />
+              GESTION DE LA CAISSE
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-white md:text-3xl">
+              Frais d'inscription impayés
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-blue-100">
+              Identifiez les inscriptions en attente et procédez à leur encaissement.
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/20 bg-white/15 px-4 py-3 shadow-inner backdrop-blur-sm md:min-w-44">
+            <p className="text-xs font-semibold uppercase tracking-wide text-blue-100">Date du jour</p>
+            <p className="mt-1 text-lg font-bold text-white">{today}</p>
+          </div>
+        </header>
 
-  <div className="flex flex-col lg:flex-row justify-between items-center gap-5">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-white via-orange-50 to-rose-100 p-5 shadow-md shadow-orange-900/5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-500">En attente de paiement</p>
+                <p className="mt-3 text-3xl font-bold tabular-nums text-slate-900">{waitingCount}</p>
+                <p className="mt-1 text-xs font-medium text-orange-700">Inscriptions non encaissées</p>
+              </div>
+              <div className="rounded-xl bg-gradient-to-br from-orange-500 to-rose-500 p-3 text-white shadow-md shadow-rose-500/20">
+                <AlertCircle size={23} />
+              </div>
+            </div>
+          </div>
 
-    <div>
+          <div className="rounded-2xl border border-cyan-200 bg-gradient-to-br from-white via-sky-50 to-cyan-100 p-5 shadow-md shadow-cyan-900/5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-500">Inscriptions aujourd'hui</p>
+                <p className="mt-3 text-3xl font-bold tabular-nums text-slate-900">{todayCount}</p>
+                <p className="mt-1 text-xs font-medium text-cyan-800">Enregistrées ce jour</p>
+              </div>
+              <div className="rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 p-3 text-white shadow-md shadow-cyan-500/20">
+                <User size={23} />
+              </div>
+            </div>
+          </div>
 
-      <h1 className="text-3xl font-bold text-gray-800">
-        Frais d'inscription non payés
-      </h1>
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-teal-100 p-5 shadow-md shadow-emerald-900/5 transition hover:-translate-y-0.5 hover:shadow-lg sm:col-span-2 xl:col-span-1">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-slate-500">Montant à encaisser</p>
+                <p className="mt-3 text-3xl font-bold tabular-nums text-emerald-700">
+                  {totalAmountExpected.toLocaleString("fr-FR")} $
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Selon les résultats affichés après filtrage</p>
+              </div>
+              <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 p-3 text-white shadow-md shadow-emerald-500/20">
+                <CreditCard size={23} />
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <p className="text-gray-500 mt-2">
-        Gestion des élèves enregistrés mais non encore passés à la caisse.
-      </p>
-
-    </div>
-
-    <div className="flex gap-3">
-
-      <div
-        className="
-          bg-red-100
-          text-red-700
-          px-5
-          py-3
-          rounded-2xl
-          font-bold
-          text-lg
-        "
-      >
-        {waitingCount} En attente
-      </div>
-
-      <div
-        className="
-          bg-sky-100
-          text-sky-700
-          px-5
-          py-3
-          rounded-2xl
-          font-bold
-          text-lg
-        "
-      >
-        {todayCount} Aujourd'hui
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
-
-      {/* STATS */}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-
-        {/* En attente */}
-
-        <div
-          className="
-            bg-gradient-to-r
-            from-red-500
-            to-red-600
-            rounded-3xl
-            p-6
-            text-white
-            shadow-lg
-          "
-        >
-
-          <div className="flex justify-between items-center">
-
-            <div>
-
-              <p className="text-red-100 text-sm">
-                En attente de paiement
+        <section className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-lg shadow-indigo-900/5">
+          <div className="border-b border-indigo-100 bg-gradient-to-r from-white via-indigo-50/70 to-sky-50 p-5 md:p-6">
+            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-indigo-950">Inscriptions à régulariser</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Recherchez un élève ou filtrez la liste selon sa classe, son cycle et son année.
+                </p>
+              </div>
+              <p className="text-sm font-medium text-slate-600">
+                {filteredCount} résultat{filteredCount > 1 ? "s" : ""}
               </p>
-
-              <h2 className="text-4xl font-bold mt-2">
-                {waitingCount}
-              </h2>
-
             </div>
 
-            <AlertCircle size={50} />
-
-          </div>
-
-        </div>
-
-        {/* Aujourd'hui */}
-
-        <div
-          className="
-            bg-gradient-to-r
-            from-sky-600
-            to-blue-700
-            rounded-3xl
-            p-6
-            text-white
-            shadow-lg
-          "
-        >
-
-          <div className="flex justify-between items-center">
-
-            <div>
-
-              <p className="text-blue-100 text-sm">
-                Inscriptions aujourd'hui
-              </p>
-
-              <h2 className="text-4xl font-bold mt-2">
-                {todayCount}
-              </h2>
-
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+              <div className="relative">
+                <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Nom, prénom ou matricule..."
+                  aria-label="Rechercher un élève"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
+                />
+              </div>
+              <select value={selectedCycle} onChange={(e) => setSelectedCycle(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100">
+                <option value="">Tous les cycles</option>
+                {cycles.map((cycle) => <option key={cycle} value={cycle}>{cycle}</option>)}
+              </select>
+              <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100">
+                <option value="">Toutes les classes</option>
+                {classes.map((classe) => <option key={classe} value={classe}>{classe}</option>)}
+              </select>
+              <div className="flex gap-2">
+                <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700 outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100">
+                  <option value="">Toutes les années</option>
+                  {years.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+                <button type="button" onClick={resetFilters} disabled={!hasFilters} className="rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40" title="Réinitialiser les filtres">
+                  Effacer
+                </button>
+              </div>
             </div>
-
-            <User size={50} />
-
           </div>
 
-        </div>
-
-        {/* Résultat filtre */}
-
-       <div className="bg-white rounded-3xl p-5 shadow-sm">
-  <div className="flex items-center justify-between">
-
-    <div>
-
-      <p className="text-gray-500 text-sm">
-        Montant à encaisser
-      </p>
-
-      <h2 className="text-3xl font-bold text-emerald-600 mt-2">
-        {totalAmountExpected.toLocaleString("fr-FR")} $
-      </h2>
-
-      <p className="text-xs text-gray-400 mt-1">
-        Frais d'inscription en attente
-      </p>
-
-    </div>
-
-    <div className="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center">
-      <CreditCard size={30} className="text-emerald-600" />
-    </div>
-
-  </div>
-</div>
-
-      </div>
-
-      {/* TABLE */}
-
-      <div className="bg-white rounded-3xl shadow-sm overflow-hidden">
-        {/* FILTRES */}
-
-        <div className="p-5 border-b">
-         <div className="grid md:grid-cols-4 gap-4">
-            {/* Recherche */}
-
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute left-3 top-3.5 text-gray-400"
-              />
-
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher un élève..."
-                className="
-                  w-full
-                  pl-10
-                  pr-4
-                  py-3
-                  border
-                  rounded-xl
-                  focus:outline-none
-                  focus:ring-2
-                  focus:ring-sky-500
-                "
-              />
-            </div>
-            {/* cycle */ }
-            <select
-              value={selectedCycle}
-              onChange={(e) => setSelectedCycle(e.target.value)}
-              className="border rounded-xl px-4 py-3"
-            >
-              <option value="">Tous les cycles</option>
-
-              {cycles.map((cycle) => (
-                <option key={cycle} value={cycle}>
-                  {cycle}
-                </option>
-              ))}
-            </select>
-            {/* Classe */}
-
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="
-                border
-                rounded-xl
-                px-4
-                py-3
-              "
-            >
-              <option value="">Toutes les classes</option>
-
-              {classes.map((classe) => (
-                <option key={classe} value={classe}>
-                  {classe}
-                </option>
-              ))}
-            </select>
-
-            {/* Année */}
-
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="
-                border
-                rounded-xl
-                px-4
-                py-3
-              "
-            >
-              <option value="">Toutes les années</option>
-
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* TABLEAU */}
-
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="bg-gray-50">
-                <th className="text-left p-4">Matricule</th>
-
-                <th className="text-left p-4">Élève</th>
-
-                <th className="text-left p-4">Classe</th>
-
-                <th className="text-left p-4">Cycle</th>
-
-                <th className="text-left p-4">Année</th>
-
-                <th className="text-left p-4">Date inscription</th>
-
-                <th className="text-center p-4">Statut</th>
-
-                <th className="text-center p-4">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {currentStudents.map((student) => (
-                <tr key={student.id} className="border-t hover:bg-gray-50">
-                  <td className="p-4">{student?.studentId?.matricule}</td>
-
-                  <td className="p-4">
-                    <div>
-                      <p className="font-semibold">{student?.studentId?.nom}</p>
-                      <p className="font-semibold">{student?.studentId?.postnom}</p>
-
-                      <p className="text-sm text-gray-500">{student?.studentId?.prenom}</p>
-                    </div>
-                  </td>
-
-                  <td className="p-4">{student?.classroomId?.name}</td>
-
-                  <td className="p-4">{student?.cycleId?.name}</td>
-
-                  <td className="p-4">{student?.yearId?.year}</td>
-
-                  <td className="p-4">{moment(student?.createdAt).format("DD/MM/YYYY HH:mm")}</td>
-
-                  <td className="text-center p-4">
-                    <span
-                      className="
-                        px-3 py-1
-                        rounded-full
-                        bg-red-100
-                        text-red-700
-                        text-xs
-                        font-semibold
-                      "
-                    >
-                      Non payé
-                    </span>
-                  </td>
-
-                  <td className="text-center p-4">
-                    <button
-                      onClick={() => {
-                        setSelectedStudent(student);
-                        setOpenModal(true);
-                      }}
-                      className="
-                        px-4
-                        py-2
-                        rounded-xl
-                        bg-sky-900
-                        hover:bg-sky-800
-                        text-white
-                    "
-                    >
-                      Encaisser
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1050px] text-left">
+              <thead className="bg-gradient-to-r from-indigo-100 via-sky-100 to-cyan-100 text-xs uppercase tracking-wide text-indigo-800">
+                <tr>
+                  <th className="px-5 py-4 font-semibold">Élève</th>
+                  <th className="px-5 py-4 font-semibold">Classe</th>
+                  <th className="px-5 py-4 font-semibold">Cycle</th>
+                  <th className="px-5 py-4 font-semibold">Année scolaire</th>
+                  <th className="px-5 py-4 font-semibold">Date d'inscription</th>
+                  <th className="px-5 py-4 font-semibold">Frais attendus</th>
+                  <th className="px-5 py-4 text-center font-semibold">Statut</th>
+                  <th className="px-5 py-4 text-right font-semibold">Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* PAGINATION */}
-
-        <div className="flex items-center justify-between p-5 border-t">
-          <p className="text-sm text-gray-500">
-            Page {currentPage} sur {totalPages}
-          </p>
-
-          <div className="flex gap-2">
-            <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-              className="
-                px-3 py-2
-                border
-                rounded-lg
-                disabled:opacity-50
-              "
-            >
-              <ChevronLeft size={18} />
-            </button>
-
-            <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-              className="
-                px-3 py-2
-                border
-                rounded-lg
-                disabled:opacity-50
-              "
-            >
-              <ChevronRight size={18} />
-            </button>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr><td colSpan={8} className="px-5 py-14 text-center text-sm text-slate-500">
+                    <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-2 border-slate-200 border-t-sky-700" />
+                    Chargement des inscriptions...
+                  </td></tr>
+                ) : error ? (
+                  <tr><td colSpan={8} className="px-5 py-14 text-center text-sm text-rose-600">{error}</td></tr>
+                ) : currentStudents.length === 0 ? (
+                  <tr><td colSpan={8} className="px-5 py-14 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Search size={22} /></div>
+                    <p className="font-semibold text-slate-700">Aucune inscription trouvée</p>
+                    <p className="mt-1 text-sm text-slate-500">{hasFilters ? "Essayez de modifier vos critères de recherche." : "Aucun frais d'inscription en attente pour le moment."}</p>
+                    {hasFilters && <button type="button" onClick={resetFilters} className="mt-3 text-sm font-semibold text-sky-700 hover:text-sky-900">Effacer les filtres</button>}
+                  </td></tr>
+                ) : currentStudents.map((registration) => {
+                  const student = registration?.studentId;
+                  const studentName = [student?.nom, student?.postnom, student?.prenom].filter(Boolean).join(" ");
+                  const registrationDate = registration?.registerDate || registration?.createdAt;
+                  return (
+                    <tr key={registration._id} className="transition hover:bg-gradient-to-r hover:from-indigo-50/80 hover:to-cyan-50/80">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-cyan-500 text-sm font-bold text-white shadow-sm">
+                            {(student?.nom || "E").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-slate-800">{studentName || "Nom non disponible"}</p>
+                            <p className="mt-0.5 text-xs text-slate-500">Matricule : {student?.matricule || "—"}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-700">{getClassName(registration)}</td>
+                      <td className="px-5 py-4 text-sm text-slate-700">{getCycleName(registration)}</td>
+                      <td className="px-5 py-4 text-sm text-slate-700">{getYearName(registration)}</td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {registrationDate && moment(registrationDate).isValid() ? moment(registrationDate).format("DD/MM/YYYY HH:mm") : "—"}
+                      </td>
+                      <td className="px-5 py-4 text-sm font-semibold tabular-nums text-slate-800">
+                        {Number(registration?.fraisInscription || 0).toLocaleString("fr-FR")} $
+                      </td>
+                      <td className="px-5 py-4 text-center">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-200 bg-gradient-to-r from-orange-100 to-rose-100 px-3 py-1.5 text-xs font-bold text-rose-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_0_3px_rgba(244,63,94,0.12)]" /> Impayé
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedStudent(registration); setOpenModal(true); }}
+                          className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/20 transition hover:-translate-y-0.5 hover:from-indigo-700 hover:to-cyan-700 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-cyan-100"
+                        >
+                          <CreditCard size={16} /> Encaisser
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
+
+          <footer className="flex flex-col gap-3 border-t border-indigo-100 bg-gradient-to-r from-slate-50 to-indigo-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-500">
+              {filteredCount === 0 ? "Aucun résultat" : `Affichage de ${startIndex + 1} à ${Math.min(startIndex + itemsPerPage, filteredCount)} sur ${filteredCount} inscription(s)`}
+            </p>
+            <div className="flex items-center gap-2">
+              <span className="mr-2 text-sm text-slate-500">Page {safeCurrentPage} / {Math.max(totalPages, 1)}</span>
+              <button type="button" disabled={safeCurrentPage <= 1 || loading} onClick={() => setCurrentPage((p) => p - 1)} className="rounded-lg border border-indigo-200 bg-white p-2 text-indigo-700 shadow-sm transition hover:border-indigo-400 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Page précédente">
+                <ChevronLeft size={18} />
+              </button>
+              <button type="button" disabled={safeCurrentPage >= totalPages || loading} onClick={() => setCurrentPage((p) => p + 1)} className="rounded-lg border border-indigo-200 bg-white p-2 text-indigo-700 shadow-sm transition hover:border-indigo-400 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Page suivante">
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </footer>
+        </section>
       </div>
     </div>
   );

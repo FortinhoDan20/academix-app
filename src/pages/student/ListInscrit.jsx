@@ -9,8 +9,11 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Pencil,
+  MoreHorizontal,
+  PauseCircle,
+  XCircle,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { getAllRegisters } from "../../features/register/registerSlice";
 import { useSelector } from "react-redux";
@@ -18,14 +21,11 @@ import { getAllCycle } from "../../features/cycle/cycleSlice";
 import { getAllSection } from "../../features/section/sectionSlice";
 import { getAllYears } from "../../features/year/yearSlice";
 import { getAllOptions } from "../../features/option/optionSlice";
-import { getAllClassrooms } from "../../features/classroom/classroomSlice";
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, BookOpen } from "lucide-react";
 import { User } from "lucide-react";
 import { Users } from "lucide-react";
-import { useForm } from "react-hook-form";
 
-export default function ListInscritERPWide() {
-  const navigate = useNavigate();
+export default function ListInscrit() {
   const dispatch = useDispatch();
 
   const { registers = [], loading } = useSelector((state) => state.register);
@@ -34,62 +34,109 @@ export default function ListInscritERPWide() {
   const { sections = [] } = useSelector((state) => state.section);
   const { allYears = [] } = useSelector((state) => state.year);
   const { options = [] } = useSelector((state) => state.option);
-  const { classrooms = [] } = useSelector((state) => state.classroom);
 
   const [filters, setFilters] = useState({
     search: "",
     cycle: "",
+    subCycle: "",
     section: "",
     option: "",
-    classroom: "",
+    classGroup: "",
     year: "",
   });
 
   const [page, setPage] = useState(1);
   const perPage = 5;
 
-  /* ================= FILTER ================= */
+  /* ================= FILTER CASCADE ================= */
 
-  /* ================= CASCADE DROPDOWNS ================= */
+// Register pointe vers ClassGroup : les informations pédagogiques sont donc
+// lues à travers classGroupId. Les accès directs restent en fallback.
+const getClassGroup = (registration) =>
+  registration?.classGroupId || registration?.classGroup || {};
+
+const getId = (value) =>
+  typeof value === "string" ? value : value?._id || "";
+
+const getGroupCycleId = (registration) =>
+  getId(getClassGroup(registration)?.cycleId) ||
+  getId(registration?.cycleId);
+
+const getGroupSubCycle = (registration) =>
+  getClassGroup(registration)?.subCycle ||
+  getClassGroup(registration)?.stage ||
+  registration?.subCycle ||
+  registration?.stage ||
+  "";
+
+const getGroupSectionId = (registration) =>
+  getId(getClassGroup(registration)?.sectionId) ||
+  getId(registration?.sectionId);
+
+const getGroupOptionId = (registration) =>
+  getId(getClassGroup(registration)?.optionId) ||
+  getId(registration?.optionId);
+
+const getGroupId = (registration) =>
+  getId(getClassGroup(registration)?._id) ||
+  getId(registration?.classGroupId) ||
+  getId(registration?.classGroup?._id);
+
+const selectedCycle = cycles.find((cycle) => cycle?._id === filters.cycle);
+const isSecondaryCycle =
+  selectedCycle?.name?.toLowerCase().includes("second") ||
+  selectedCycle?.type?.toLowerCase().includes("second");
+
+const isHumanities = filters.subCycle === "HUMANITIES";
+const showSectionAndOption = isSecondaryCycle && isHumanities;
+
+const subCycleOptions = [
+  { _id: "ORIENTATION", name: "Orientation" },
+  { _id: "HUMANITIES", name: "Humanités" },
+];
 
 const filteredSections = useMemo(() => {
-  if (!filters.cycle) return [];
-  return sections.filter(
-    (s) => s?.cycleId?._id === filters.cycle
-  );
-}, [sections, filters.cycle]);
-
+  if (!showSectionAndOption) return [];
+  return sections.filter((section) => getId(section?.cycleId) === filters.cycle);
+}, [sections, filters.cycle, showSectionAndOption]);
 
 const filteredOptions = useMemo(() => {
-  if (!filters.section) return [];
-  return options.filter(
-    (o) => o?.sectionId?._id === filters.section
-  );
-}, [options, filters.section]);
+  if (!showSectionAndOption || !filters.section) return [];
+  return options.filter((option) => getId(option?.sectionId) === filters.section);
+}, [options, filters.section, showSectionAndOption]);
 
+// Les groupes pédagogiques sont les ClassGroup associés aux inscriptions,
+// et non les salles physiques (Classroom).
+const filteredClassGroups = useMemo(() => {
+  const uniqueGroups = new Map();
 
-const filteredClassrooms = useMemo(() => {
-  if (!filters.cycle) return [];
+  (registers || []).forEach((registration) => {
+    const group = getClassGroup(registration);
+    const groupId = getGroupId(registration);
+    if (!groupId || !group?._id) return;
 
-  const cycleObj = cycles.find(
-    (c) => c._id === filters.cycle
-  );
+    const matchesYear = !filters.year || getId(registration?.yearId) === filters.year;
+    const matchesCycle = !filters.cycle || getGroupCycleId(registration) === filters.cycle;
+    const matchesSubCycle =
+      !filters.subCycle || getGroupSubCycle(registration) === filters.subCycle;
+    const matchesSection =
+      !filters.section || getGroupSectionId(registration) === filters.section;
+    const matchesOption =
+      !filters.option || getGroupOptionId(registration) === filters.option;
 
-  const isHumanite =
-    cycleObj?.name?.toLowerCase()?.trim() === "humanité";
+    if (
+      matchesYear &&
+      matchesCycle &&
+      matchesSubCycle &&
+      matchesSection &&
+      matchesOption
+    ) {
+      uniqueGroups.set(groupId, group);
+    }
+  });
 
-  if (isHumanite) {
-    if (!filters.option) return [];
-    return classrooms.filter(
-      (c) => c?.optionId?._id === filters.option
-    );
-  }
-
-  return classrooms.filter(
-    (c) => c?.cycleId?._id === filters.cycle
-  );
-}, [classrooms, filters.cycle, filters.option, cycles]);
-
+  return [...uniqueGroups.values()];
+}, [registers, filters.year, filters.cycle, filters.subCycle, filters.section, filters.option]);
 
   const filtered = useMemo(() => {
     const searchValue = filters.search
@@ -115,25 +162,31 @@ const filteredClassrooms = useMemo(() => {
 
       const matchSearch = !searchValue || fullname.includes(searchValue);
 
-      const matchCycle = !filters.cycle || item?.cycleId?._id === filters.cycle;
+      const matchCycle =
+        !filters.cycle || getGroupCycleId(item) === filters.cycle;
+
+      const matchSubCycle =
+        !filters.subCycle || getGroupSubCycle(item) === filters.subCycle;
 
       const matchSection =
-        !filters.section || item?.sectionId?._id === filters.section;
+        !filters.section || getGroupSectionId(item) === filters.section;
 
       const matchOption =
-        !filters.option || item?.optionId?._id === filters.option;
+        !filters.option || getGroupOptionId(item) === filters.option;
 
-      const matchClassroom =
-        !filters.classroom || item?.classroomId?._id === filters.classroom;
+      const matchClassGroup =
+        !filters.classGroup || getGroupId(item) === filters.classGroup;
 
-      const matchYear = !filters.year || item?.yearId?._id === filters.year;
+      const matchYear =
+        !filters.year || getId(item?.yearId) === filters.year;
 
       return (
         matchSearch &&
         matchCycle &&
+        matchSubCycle &&
         matchSection &&
         matchOption &&
-        matchClassroom &&
+        matchClassGroup &&
         matchYear
       );
     });
@@ -148,15 +201,96 @@ const filteredClassrooms = useMemo(() => {
   }, [filtered, page]);
 
   /*==================FILTER STATS ===================*/
+
   const filteredStats = useMemo(() => {
-    const total = filtered.length;
+    const normalize = (value) =>
+      String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
 
-    const garcons = filtered.filter((i) => i?.studentId?.sexe === "M").length;
+    const classified = (filtered || []).map((registration) => {
+      const group = getClassGroup(registration);
 
-    const filles = filtered.filter((i) => i?.studentId?.sexe === "F").length;
+      // Le cycle peut être un objet populated ou un simple ID
+      const cycleValue =
+        group?.cycleId ?? registration?.cycleId;
 
-    return { total, garcons, filles };
-  }, [filtered]);
+      const cycleId = getId(cycleValue);
+
+      // Si le cycle n'est pas populated, on le retrouve
+      // dans la liste des cycles chargés depuis Redux
+      const cycle =
+        typeof cycleValue === "object" && cycleValue?.name
+          ? cycleValue
+          : cycles.find((item) => item?._id === cycleId);
+
+      const cycleLabel = normalize(
+        `${cycle?.name || ""} ${cycle?.type || ""}`
+      );
+
+      const subCycle = normalize(
+        getGroupSubCycle(registration)
+      );
+
+      const isMaternelle =
+        cycleLabel.includes("maternelle") ||
+        cycleLabel.includes("kindergarten");
+
+      const isPrimaire =
+        cycleLabel.includes("primaire") ||
+        cycleLabel.includes("primary");
+
+      const isSecondaire =
+        cycleLabel.includes("secondaire") ||
+        cycleLabel.includes("secondary");
+
+      const isOrientation =
+        subCycle.includes("orientation");
+
+      const isHumanities =
+        subCycle.includes("humanit") ||
+        subCycle.includes("humanities");
+
+      return {
+        sexe: normalize(registration?.studentId?.sexe),
+        maternelle: isMaternelle,
+        primaire: isPrimaire,
+        orientation: isSecondaire && isOrientation,
+        humanites: isSecondaire && isHumanities,
+      };
+    });
+
+    return {
+      total: classified.length,
+
+      garcons: classified.filter(
+        (item) => item.sexe === "m"
+      ).length,
+
+      filles: classified.filter(
+        (item) => item.sexe === "f"
+      ).length,
+
+      maternelle: classified.filter(
+        (item) => item.maternelle
+      ).length,
+
+      primaire: classified.filter(
+        (item) => item.primaire
+      ).length,
+
+      orientation: classified.filter(
+        (item) => item.orientation
+      ).length,
+
+      humanites: classified.filter(
+        (item) => item.humanites
+      ).length,
+    };
+  }, [filtered, cycles]);
+
 
   useEffect(() => {
     setPage(1);
@@ -168,46 +302,26 @@ const filteredClassrooms = useMemo(() => {
     dispatch(getAllSection());
     dispatch(getAllYears());
     dispatch(getAllOptions());
-    dispatch(getAllClassrooms());
   }, [dispatch]);
 
   const Stat = ({ label, value, icon: Icon, color, subtitle }) => {
     return (
-      <div
-        className="
-      relative
-      overflow-hidden
-      rounded-2xl
-      border
-      border-gray-200
-      dark:border-gray-700
-      bg-white
-      dark:bg-gray-900
-      p-6
-      shadow-sm
-      hover:shadow-lg
-      hover:-translate-y-1
-      transition-all
-      duration-300
-    "
-      >
-        <div className={`absolute top-0 left-0 w-1.5 h-full ${color}`} />
-
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-
-            <h2 className="mt-2 text-4xl font-bold text-gray-800 dark:text-white">
+      <div className="relative min-w-0 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-3.5 shadow-sm hover:shadow-md transition-all duration-300">
+        <div className={`absolute inset-y-0 left-0 w-1 ${color}`} />
+        <div className="flex min-w-0 items-center justify-between gap-2 pl-1">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs sm:text-sm font-semibold leading-tight text-slate-500 dark:text-slate-400 truncate">
+              {label}
+            </p>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-slate-800 dark:text-white tabular-nums">
               {value}
             </h2>
-
-            <p className="mt-2 text-xs text-gray-400">{subtitle}</p>
+            <p className="mt-1 text-[10px] sm:text-xs leading-tight text-slate-400 dark:text-slate-500 line-clamp-2">
+              {subtitle}
+            </p>
           </div>
-
-          <div
-            className={`h-16 w-16 rounded-2xl ${color} bg-opacity-10 flex items-center justify-center`}
-          >
-            <Icon size={30} className="text-current" />
+          <div className={`h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-lg ${color} bg-opacity-10 text-slate-600 dark:text-slate-300 flex items-center justify-center`}>
+            <Icon size={19} />
           </div>
         </div>
       </div>
@@ -218,9 +332,10 @@ const filteredClassrooms = useMemo(() => {
     setFilters({
       search: "",
       cycle: "",
+      subCycle: "",
       section: "",
       option: "",
-      classroom: "",
+      classGroup: "",
       year: "",
     });
 
@@ -231,9 +346,20 @@ const filteredClassrooms = useMemo(() => {
     setFilters((prev) => ({
       ...prev,
       cycle: value,
+      subCycle: "",
       section: "",
       option: "",
-      classroom: "",
+      classGroup: "",
+    }));
+  };
+
+  const handleSubCycleChange = (value) => {
+    setFilters((prev) => ({
+      ...prev,
+      subCycle: value,
+      section: "",
+      option: "",
+      classGroup: "",
     }));
   };
 
@@ -242,7 +368,7 @@ const filteredClassrooms = useMemo(() => {
       ...prev,
       section: value,
       option: "",
-      classroom: "",
+      classGroup: "",
     }));
   };
 
@@ -250,7 +376,7 @@ const filteredClassrooms = useMemo(() => {
     setFilters((prev) => ({
       ...prev,
       option: value,
-      classroom: "",
+      classGroup: "",
     }));
   };
 
@@ -267,11 +393,11 @@ const filteredClassrooms = useMemo(() => {
         disabled={disabled}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`w-full p-3 rounded-xl border outline-none transition
+        className={`w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm outline-none transition
         ${
           disabled
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-            : "bg-white dark:bg-gray-900 focus:ring-2 focus:ring-blue-800"
+            ? "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
         }`}
       >
         <option value="">{label}</option>
@@ -285,8 +411,39 @@ const filteredClassrooms = useMemo(() => {
     );
   };
 
+  const getRegistrationStatus = (registration) => {
+  const status = String(
+    registration?.status || registration?.registrationStatus || "active"
+  ).toLowerCase();
+
+  const statusConfig = {
+    active: {
+      label: "Active",
+      className:
+        "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400",
+    },
+    suspended: {
+      label: "Suspendue",
+      className:
+        "bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400",
+    },
+    cancelled: {
+      label: "Annulée",
+      className:
+        "bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400",
+    },
+    completed: {
+      label: "Terminée",
+      className:
+        "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
+    },
+  };
+
+  return statusConfig[status] || statusConfig.active;
+};
+
   return (
-    <div className="relative min-h-screen bg-gray-100 dark:bg-gray-950 p-10">
+    <div className="relative min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-100/70 dark:from-slate-950 dark:via-gray-950 dark:to-indigo-950/30 p-4 sm:p-6 xl:p-8">
       {loading && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/70 dark:bg-black/60 backdrop-blur-sm">
           <motion.div
@@ -305,23 +462,23 @@ const filteredClassrooms = useMemo(() => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1 }}
         /* 🔥 W I D T H   U L T R A   L A R G E */
-        className="max-w-[1600px] mx-auto bg-white dark:bg-gray-900 rounded-3xl shadow-2xl overflow-hidden"
+        className="max-w-[1600px] mx-auto bg-white/95 dark:bg-slate-900/95 rounded-3xl border border-white/70 dark:border-slate-800 shadow-xl shadow-slate-900/5 overflow-hidden"
       >
         {/* ================= HEADER ================= */}
-        <div className="bg-gradient-to-r from-blue-50 via-white to-indigo-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800 rounded-3xl border border-gray-200 dark:border-gray-700 shadow-sm p-8 mb-6">
+        <div className="relative bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-900 rounded-2xl border border-slate-800 shadow-lg p-6 sm:p-8 mb-6 text-white overflow-hidden">
           <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
             {/* TITLE */}
             <div className="flex items-center gap-5">
-              <div className="h-16 w-16 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg">
+              <div className="h-14 w-14 rounded-2xl bg-white/10 ring-1 ring-white/20 flex items-center justify-center shadow-inner">
                 <GraduationCap size={30} className="text-white" />
               </div>
 
               <div>
-                <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                   Gestion des élèves
                 </h1>
 
-                <p className="mt-1 text-gray-500 dark:text-gray-400">
+                <p className="mt-2 max-w-2xl text-sm sm:text-base text-blue-100/80">
                   Consultation, recherche et gestion complète des inscriptions.
                 </p>
               </div>
@@ -331,18 +488,18 @@ const filteredClassrooms = useMemo(() => {
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={resetFilters}
-                className="h-11 px-5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 flex items-center gap-2 hover:shadow-md transition"
+                className="h-11 px-4 rounded-xl border border-white/20 bg-white/10 text-white flex items-center gap-2 hover:bg-white/15 hover:border-white/30 transition"
               >
                 <RotateCcw size={17} />
                 Réinitialiser
               </button>
 
-              <button className="h-11 px-5 rounded-xl bg-green-600 hover:bg-green-700 text-white flex items-center gap-2 shadow-sm transition">
+              <button className="h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2 shadow-sm transition">
                 <Download size={17} />
                 Excel
               </button>
 
-              <button className="h-11 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white flex items-center gap-2 shadow-sm transition">
+              <button className="h-11 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white flex items-center gap-2 shadow-sm transition">
                 <Download size={17} />
                 PDF
               </button>
@@ -351,75 +508,88 @@ const filteredClassrooms = useMemo(() => {
         </div>
 
         {/* ================= STATS ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 p-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 px-5 sm:px-8 pb-5">
           <Stat
             label="Total élèves"
             value={filteredStats.total}
-            subtitle="Tous les élèves inscrits"
+            subtitle="Total des inscriptions"
             color="bg-blue-600"
             icon={GraduationCap}
           />
 
           <Stat
-            label="Garçons"
-            value={filteredStats.garcons}
-            subtitle={
-              filteredStats.total > 0
-                ? `${Math.round((filteredStats.garcons / filteredStats.total) * 100)} % du total`
-                : "0 % du total"
-            }
-            color="bg-green-600"
-            icon={User}
+            label="Maternelle"
+            value={filteredStats.maternelle}
+            subtitle="Cycle maternel"
+            color="bg-amber-500"
+            icon={Users}
           />
 
           <Stat
-            label="Filles"
-            value={filteredStats.filles}
-            subtitle={
-              filteredStats.total > 0
-                ? `${Math.round((filteredStats.filles / filteredStats.total) * 100)} % du total`
-                : "0 % du total"
-            }
-            color="bg-pink-600"
-            icon={Users}
+            label="Primaire"
+            value={filteredStats.primaire}
+            subtitle="Cycle primaire"
+            color="bg-indigo-600"
+            icon={BookOpen}
+          />
+
+          <Stat
+            label="Orientation"
+            value={filteredStats.orientation}
+            subtitle="Secondaire — 7e et 8e"
+            color="bg-cyan-600"
+            icon={GraduationCap}
+          />
+
+          <Stat
+            label="Humanités"
+            value={filteredStats.humanites}
+            subtitle="Secondaire — 1re à 4e"
+            color="bg-purple-600"
+            icon={GraduationCap}
           />
         </div>
 
-        {/* ================= FILTERS (PLUS LARGE UX) ================= */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-          {/* ================= ROW 1 ================= */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* SEARCH */}
+        {/* ================= FILTRES SCOLAIRES ================= */}
+        <div className="mx-5 sm:mx-8 mb-6 bg-slate-50/80 dark:bg-slate-950/40 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                Filtrer les inscriptions
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Affinez la liste selon l'année et l'organisation pédagogique.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center justify-center gap-2 h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-indigo-300 hover:text-indigo-600 transition"
+            >
+              <RotateCcw size={14} />
+              Effacer les filtres
+            </button>
+          </div>
+
+          {/* Niveau 1 : recherche, année, cycle */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="relative">
               <Search
                 size={18}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
               />
-
               <input
-                className="w-full h-11 pl-11 pr-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="Rechercher un élève..."
+                className="w-full h-11 pl-11 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-700 dark:text-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition"
+                placeholder="Nom, prénom ou matricule..."
                 value={filters.search}
                 onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    search: e.target.value,
-                  }))
+                  setFilters((prev) => ({ ...prev, search: e.target.value }))
                 }
               />
             </div>
 
-            {/* CYCLE */}
             <FilterSelect
-              label="Cycle"
-              value={filters.cycle}
-              options={cycles}
-              onChange={handleCycleChange}
-            />
-
-            {/* YEAR */}
-            <FilterSelect
-              label="Année scolaire"
+              label="Année scolaire : toutes"
               value={filters.year}
               options={allYears}
               optionLabel="year"
@@ -427,53 +597,75 @@ const filteredClassrooms = useMemo(() => {
                 setFilters((prev) => ({
                   ...prev,
                   year: value,
+                  classGroup: "",
                 }))
               }
+            />
+
+            <FilterSelect
+              label="Cycle : tous"
+              value={filters.cycle}
+              options={cycles}
+              onChange={handleCycleChange}
             />
           </div>
 
-          {/* ================= ROW 2 ================= */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-5">
-            {/* SECTION */}
+          {/* Niveau 2 : sous-cycle, section, option */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
             <FilterSelect
-              label="Section"
+              label="Sous-cycle : tous"
+              value={filters.subCycle}
+              options={isSecondaryCycle ? subCycleOptions : []}
+              onChange={handleSubCycleChange}
+              disabled={!isSecondaryCycle}
+            />
+
+            <FilterSelect
+              label="Section : toutes"
               value={filters.section}
               options={filteredSections}
               onChange={handleSectionChange}
-              disabled={!filters.cycle}
+              disabled={!showSectionAndOption}
             />
 
-            {/* OPTION */}
             <FilterSelect
-              label="Option"
+              label="Option : toutes"
               value={filters.option}
               options={filteredOptions}
               onChange={handleOptionChange}
-              disabled={!filters.section}
+              disabled={!showSectionAndOption || !filters.section}
             />
+          </div>
 
-            {/* CLASSROOM */}
+          {/* Niveau 3 : groupe pédagogique */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
             <FilterSelect
-              label="Classe"
-              value={filters.classroom}
-              options={filteredClassrooms}
+              label="Groupe pédagogique : tous"
+              value={filters.classGroup}
+              options={filteredClassGroups}
               onChange={(value) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  classroom: value,
-                }))
+                setFilters((prev) => ({ ...prev, classGroup: value }))
               }
               disabled={!filters.cycle}
             />
+            <div className="md:col-span-2 flex items-center rounded-xl border border-indigo-100 dark:border-indigo-900/50 bg-indigo-50/60 dark:bg-indigo-950/20 px-4 py-3">
+              <p className="text-xs leading-5 text-indigo-700 dark:text-indigo-300">
+                {showSectionAndOption
+                  ? "En Humanités, sélectionnez d'abord la section, puis l'option pour affiner les groupes pédagogiques."
+                  : isSecondaryCycle
+                    ? "En Orientation, les filtres Section et Option sont désactivés."
+                    : "Choisissez un cycle pour afficher les groupes pédagogiques correspondants."}
+              </p>
+            </div>
           </div>
         </div>
 
         {/* ================= TABLE (AIR + SPACE UX) ================= */}
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="mx-5 sm:mx-8 mb-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
           {/* Header */}
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-5 sm:px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div>
-              <h2 className="text-xl font-bold text-gray-800 dark:text-white">
+              <h2 className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">
                 Liste des élèves
               </h2>
               <p className="text-sm text-gray-500">
@@ -481,109 +673,232 @@ const filteredClassrooms = useMemo(() => {
               </p>
             </div>
 
-            <button className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition">
+            <button
+              onClick={() => dispatch(getAllRegisters())}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition"
+            >
               Actualiser
             </button>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-800">
-                <tr className="text-xs uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                  <th className="px-6 py-4 text-left">Élève</th>
-                  <th className="text-center">Sexe</th>
-                  <th className="text-center">Cycle</th>
-                  <th className="text-center">Section</th>
-                  <th className="text-center">Option</th>
-                  <th className="text-center">Classe</th>
-                  <th className="text-center">Actions</th>
-                </tr>
-              </thead>
+        {/* Table */}
+<div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+  <table className="w-full min-w-[1100px]">
+    <thead className="bg-slate-50 dark:bg-slate-800/80">
+      <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+        <th className="px-5 py-4 text-left">Élève</th>
+        <th className="px-3 py-4 text-center">Sexe</th>
+        <th className="px-3 py-4 text-center">Cycle</th>
+        <th className="px-3 py-4 text-center">Section</th>
+        <th className="px-3 py-4 text-center">Option</th>
+        <th className="px-3 py-4 text-center">Groupe pédagogique</th>
+        <th className="px-3 py-4 text-center">Statut</th>
+        <th className="px-5 py-4 text-center">Actions</th>
+      </tr>
+    </thead>
 
-              <tbody>
-                {paginated.length > 0 ? (
-                  paginated.map((s) => (
-                    <tr
-                      key={s._id}
-                      className="border-t border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-gray-800 transition"
+    <tbody>
+      {paginated.length > 0 ? (
+        paginated.map((s) => {
+          const status = getRegistrationStatus(s);
+
+          const currentStatus = String(
+            s?.status || s?.registrationStatus || "active"
+          ).toLowerCase();
+
+          return (
+            <tr
+              key={s._id}
+              className="border-t border-slate-100 transition-colors hover:bg-indigo-50/60 dark:border-slate-800 dark:hover:bg-indigo-950/20"
+            >
+              {/* Élève */}
+              <td className="px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-700 font-bold text-white shadow-sm">
+                    {`${s?.studentId?.nom?.[0] || ""}${
+                      s?.studentId?.postnom?.[0] || ""
+                    }`.toUpperCase()}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-gray-800 dark:text-white">
+                      {s?.studentId?.nom} {s?.studentId?.postnom}
+                    </p>
+
+                    <p className="truncate text-sm text-gray-500 dark:text-gray-400">
+                      {s?.studentId?.prenom || "—"}
+                    </p>
+                  </div>
+                </div>
+              </td>
+
+              {/* Sexe */}
+              <td className="px-3 py-4 text-center">
+                <span
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                    s?.studentId?.sexe === "M"
+                      ? "bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400"
+                      : "bg-pink-100 text-pink-700 dark:bg-pink-500/10 dark:text-pink-400"
+                  }`}
+                >
+                  {s?.studentId?.sexe === "M" ? "Masculin" : "Féminin"}
+                </span>
+              </td>
+
+              {/* Cycle */}
+              <td className="px-3 py-4 text-center text-sm text-slate-600 dark:text-slate-300">
+                {getClassGroup(s)?.cycleId?.name ||
+                  s?.cycleId?.name ||
+                  "—"}
+              </td>
+
+              {/* Section */}
+              <td className="px-3 py-4 text-center text-sm text-slate-600 dark:text-slate-300">
+                {getClassGroup(s)?.sectionId?.name ||
+                  s?.sectionId?.name ||
+                  "—"}
+              </td>
+
+              {/* Option */}
+              <td className="px-3 py-4 text-center text-sm text-slate-600 dark:text-slate-300">
+                {getClassGroup(s)?.optionId?.name ||
+                  s?.optionId?.name ||
+                  "—"}
+              </td>
+
+              {/* Groupe pédagogique */}
+              <td className="px-3 py-4 text-center text-sm text-slate-600 dark:text-slate-300">
+                {getClassGroup(s)?.name ||
+                  s?.classGroupId?.name ||
+                  "—"}
+              </td>
+
+              {/* Statut */}
+              <td className="px-3 py-4 text-center">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                  {status.label}
+                </span>
+              </td>
+
+              {/* Actions */}
+              <td className="px-5 py-4">
+                <div className="flex items-center justify-center gap-2">
+                  {/* Voir les détails */}
+                  <button
+                    type="button"
+                    title="Voir les détails"
+                    onClick={() => handleViewDetails(s)}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700 transition hover:bg-blue-200 dark:bg-blue-500/10 dark:text-blue-400 dark:hover:bg-blue-500/20"
+                  >
+                    <Eye size={17} />
+                  </button>
+
+                  {/* Modifier */}
+                  {currentStatus !== "cancelled" &&
+                    currentStatus !== "completed" && (
+                      <button
+                        type="button"
+                        title="Modifier l'inscription"
+                        onClick={() => handleEditRegistration(s)}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700 transition hover:bg-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/20"
+                      >
+                        <Pencil size={17} />
+                      </button>
+                    )}
+
+                  {/* Menu des actions secondaires */}
+                  <details className="group relative">
+                    <summary
+                      title="Autres actions"
+                      className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 [&::-webkit-details-marker]:hidden"
                     >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-11 w-11 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-                            {`${s?.studentId?.nom?.[0] || ""}${s?.studentId?.postnom?.[0] || ""}`}
-                          </div>
+                      <MoreHorizontal size={18} />
+                    </summary>
 
-                          <div>
-                            <p className="font-semibold text-gray-800 dark:text-white">
-                              {s?.studentId?.nom} {s?.studentId?.postnom}
-                            </p>
-
-                            <p className="text-sm text-gray-500">
-                              {s?.studentId?.prenom}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="text-center">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                            s?.studentId?.sexe === "M"
-                              ? "bg-blue-100 text-blue-700"
-                              : "bg-pink-100 text-pink-700"
-                          }`}
+                    <div className="absolute right-0 z-30 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                      {/* Suspendre */}
+                      {currentStatus === "active" && (
+                        <button
+                          type="button"
+                          onClick={() => handleSuspendRegistration(s)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-amber-50 hover:text-amber-700 dark:text-slate-300 dark:hover:bg-amber-500/10 dark:hover:text-amber-400"
                         >
-                          {s?.studentId?.sexe === "M" ? "Masculin" : "Féminin"}
-                        </span>
-                      </td>
+                          <PauseCircle size={16} />
+                          Suspendre
+                        </button>
+                      )}
 
-                      <td className="text-center">{s?.cycleId?.name}</td>
+                      {/* Réactiver */}
+                      {currentStatus === "suspended" && (
+                        <button
+                          type="button"
+                          onClick={() => handleReactivateRegistration(s)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10"
+                        >
+                          <RotateCcw size={16} />
+                          Réactiver
+                        </button>
+                      )}
 
-                      <td className="text-center">
-                        {s?.sectionId?.name || "-"}
-                      </td>
+                      {/* Annuler */}
+                      {(currentStatus === "active" ||
+                        currentStatus === "suspended") && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelRegistration(s)}
+                          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                        >
+                          <XCircle size={16} />
+                          Annuler l'inscription
+                        </button>
+                      )}
 
-                      <td className="text-center">
-                        {s?.optionId?.name || "-"}
-                      </td>
-
-                      <td className="text-center">{s?.classroomId?.name}</td>
-
-                      <td>
-                        <div className="flex justify-center gap-2">
-                          <button className="h-9 w-9 rounded-full bg-blue-100 text-blue-700 hover:scale-110 transition flex items-center justify-center">
-                            <Eye size={18} />
-                          </button>
-
-                          <button className="h-9 w-9 rounded-full bg-yellow-100 text-yellow-700 hover:scale-110 transition flex items-center justify-center">
-                            <Edit size={18} />
-                          </button>
-
-                          <button className="h-9 w-9 rounded-full bg-red-100 text-red-700 hover:scale-110 transition flex items-center justify-center">
-                            <Trash2 size={18} />
-                          </button>
+                      {/* Inscription terminée */}
+                      {currentStatus === "completed" && (
+                        <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                          Année scolaire terminée
                         </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="py-12 text-center text-gray-500 dark:text-gray-400"
-                    >
-                      Aucun élève trouvé.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                      )}
+
+                      {/* Inscription annulée */}
+                      {currentStatus === "cancelled" && (
+                        <div className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                          Inscription annulée
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                </div>
+              </td>
+            </tr>
+          );
+        })
+      ) : (
+        <tr>
+          <td
+            colSpan={8}
+            className="py-12 text-center text-gray-500 dark:text-gray-400"
+          >
+            <div className="flex flex-col items-center gap-2">
+              <Eye size={28} className="text-slate-300 dark:text-slate-600" />
+              <p className="font-medium">Aucune inscription trouvée</p>
+              <p className="text-sm">
+                Essayez de modifier vos critères de recherche.
+              </p>
+            </div>
+          </td>
+        </tr>
+      )}
+    </tbody>
+  </table>
+</div>
 
           {/* Pagination */}
 
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4 px-6 py-5 border-t border-gray-200 dark:border-gray-700">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-4 px-5 sm:px-6 py-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/30">
             <p className="text-sm text-gray-500">
               Page {page} sur {totalPages || 1}
             </p>

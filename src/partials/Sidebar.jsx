@@ -112,7 +112,7 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
 
   const adminUsers = [{ to: "/add-new-user", label: "Ajouter un utilisateur" }, { to: "/users", label: "Liste des utilisateurs" }];
   const studentItems = [
-    ...(isAdmin || isSecretaire ? [{ to: "/add-new-student", label: "Inscrire un élève" }] : []),
+    
     { to: "/list-inscrit", label: "Liste des inscrits" },
     { to: "/students", label: "Liste des élèves" },
     { to: "/student-dossier", label: "Dossiers des élèves" },

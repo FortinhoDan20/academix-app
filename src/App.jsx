@@ -169,7 +169,6 @@ useEffect(() => {
            
 
           {/* STUDENT */}
-          <Route path="/add-new-student" element={<NewStudent />} />
           <Route path="/list-inscrit" element={<ListInscrit />} />
           <Route path="/details-student/:id" element={<StudentDetails />} />
           <Route path="/profile-student" element={<Profile />} />

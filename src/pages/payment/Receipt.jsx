@@ -1,419 +1,328 @@
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
-import { useNavigate, useParams } from "react-router-dom";
+
+import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import { QRCodeSVG } from "qrcode.react";
 import { getRegisterRecu } from "../../features/payment/paymentSlice";
-import moment from "moment";
-import { motion } from "framer-motion";
 
 const Receipt = () => {
-  const [qrImage, setQrImage] = useState("");
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { id } = useParams();
 
-  const { loading, detailsRecu } = useSelector((state) => state.payment);
+  // Récupération des données depuis Redux
+  const { loading, paymentDetails, error } = useSelector(
+    (state) => state.payment
+  );
 
-  console.log("details recu :", detailsRecu)
+  const detailsRecu = paymentDetails;
 
-  // =========================
-  // FETCH DATA
-  // =========================
   useEffect(() => {
-    if (id) dispatch(getRegisterRecu(id));
+    if (id) {
+      dispatch(getRegisterRecu(id));
+    }
   }, [dispatch, id]);
 
-  // =========================
-  // QR CODE
-  // =========================
-  useEffect(() => {
-    if (!detailsRecu?.paymentNumber) return;
+  // Formatage du montant
+  const formatAmount = (amount) =>
+    Number(amount || 0).toLocaleString("fr-FR");
 
-    const qrValue = `https://academix-app-673b.onrender.com/verify-receipt/${detailsRecu._id}`;
+  // Formatage de la date
+  const formatDate = (date) => {
+    if (!date) return "Non renseignée";
 
-    QRCode.toDataURL(qrValue)
-      .then(setQrImage)
-      .catch(console.error);
-  }, [detailsRecu?.paymentNumber]);
-
-  // =========================
-  // PRINT THERMAL
-  // =========================
-  const handlePrint = () => {
-    if (!detailsRecu) return;
-
-    const r = detailsRecu;
-    const WinPrint = window.open("", "", "width=350,height=650");
-
-    if (!WinPrint) {
-      alert("Popup bloqué");
-      return;
-    }
-
-    const option = r?.registerId?.optionId?.name;
-    const level = r?.registerId?.cycleId?.name;
-    const classroom = r?.registerId?.classroomId?.name;
-
-    WinPrint.document.write(`
-      <html>
-        <head>
-          <title>Reçu caisse</title>
-          <style>
-            @page { size: 80mm auto; margin: 0; }
-
-            body {
-              font-family: monospace;
-              font-size: 12px;
-              margin: 0;
-              padding: 10px;
-              width: 80mm;
-            }
-
-            .center { text-align: center; }
-            .bold { font-weight: bold; }
-            .uppercase { text-transform: uppercase; }
-
-            .line {
-              border-top: 1px dashed #000;
-              margin: 8px 0;
-            }
-
-            .row {
-              display: flex;
-              justify-content: space-between;
-            }
-
-            .total {
-              font-weight: bold;
-            }
-
-            img {
-              width: 120px;
-              height: 120px;
-            }
-
-            .footer {
-              text-align: center;
-              margin-top: 10px;
-              font-size: 11px;
-            }
-          </style>
-        </head>
-
-        <body onload="window.print()">
-
-          <div class="center bold uppercase">
-            ${r?.schoolId?.SchoolName || "SCHOOL"}
-          </div>
-
-          <div class="center">REÇU DE CAISSE</div>
-
-          <div class="line"></div>
-
-          <div class="row">
-            <span>Reçu</span>
-            <span>${r?.paymentNumber || ""}</span>
-          </div>
-
-          <div class="row">
-            <span>Date</span>
-            <span>${moment(r?.createdAt).format("DD/MM/YYYY HH:mm")}</span>
-          </div>
-
-          <div class="line"></div>
-
-          <div class="bold">ÉLÈVE</div>
-
-          <div>
-            ${r?.registerId?.studentId?.nom || ""} 
-            ${r?.registerId?.studentId?.postnom || ""} 
-            ${r?.registerId?.studentId?.prenom || ""}
-          </div>
-
-          <div>Matricule: ${r?.registerId?.studentId?.matricule || ""}</div>
-
-          <div>Niveau: ${level || "-"}</div>
-          <div>Classe: ${classroom || "-"}</div>
-
-          ${option ? `<div>Option: ${option}</div>` : ""}
-
-          <div class="line"></div>
-
-          <div class="row total">
-            <span>Motif</span>
-            <span>${r?.typeFee || ""}</span>
-          </div>
-
-          <div class="row total">
-            <span>Montant</span>
-            <span>${r?.amountPaid || 0} $</span>
-          </div>
-
-          <div class="line"></div>
-
-          <div class="center">
-            <div>Scanner pour vérification</div>
-            <img src="${qrImage || ""}" />
-          </div>
-          <div class="line"></div>
-
-          <div class="row" style="margin-top:10px;">
-            <div>
-              <div class="bold">Parent ou tuteur</div>
-              <div style="margin-top:30px;">___________</div>
-            </div>
-
-            <div style="text-align:right;">
-              <div class="bold">Direction</div>
-              <div style="margin-top:30px;">___________</div>
-            </div>
-          </div>
-
-          <div class="line"></div>
-
-          <div class="footer">
-            Merci pour votre paiement<br/>
-            ACADEMIX ERP SCHOOL
-          </div>
-
-          <script>
-            window.onafterprint = () => window.close();
-          </script>
-
-        </body>
-      </html>
-    `);
-
-    WinPrint.document.close();
-    WinPrint.focus();
+    return new Date(date).toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
   };
 
+  // Type de frais
+  const getFeeType = (feeType) => {
+    switch (feeType) {
+      case "REGISTRATION":
+        return "Frais d'inscription";
+      case "TUITION":
+        return "Frais scolaires";
+      default:
+        return feeType || "Non renseigné";
+    }
+  };
 
+  // Mode de paiement
+  const getPaymentMode = (mode) => {
+    switch (mode) {
+      case "CASH":
+        return "Paiement comptant";
+      case "MONTHLY":
+        return "Paiement mensuel";
+      case "INSTALLMENT":
+        return "Paiement par tranche";
+      default:
+        return "Non renseigné";
+    }
+  };
 
-const getMonthName = (month) => {
-  const months = [
-    "",
-    "Janvier",
-    "Février",
-    "Mars",
-    "Avril",
-    "Mai",
-    "Juin",
-    "Juillet",
-    "Août",
-    "Septembre",
-    "Octobre",
-    "Novembre",
-    "Décembre",
-  ];
-
-  return months[Number(month)] || "-";
-};
-  // =========================
-  // LOADING
-  // =========================
-   if (loading) {
+  // État de chargement
+  if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 1 }}
-          className="w-14 h-14 border-4 border-blue-300 border-t-blue-900 rounded-full"
-        />
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-lg font-semibold">
+          Chargement du reçu...
+        </p>
       </div>
     );
   }
-  if (!detailsRecu) return <div className="p-6">Aucun reçu</div>;
 
-  const option = detailsRecu?.registerId?.optionId?.name;
-  const level = detailsRecu?.registerId?.cycleId?.name;
+  // Gestion des erreurs
+  if (error) {
+    return (
+      <div className="p-6 text-center text-red-600">
+        <p>Erreur lors du chargement du reçu.</p>
+        <p>{error}</p>
+      </div>
+    );
+  }
 
- return (
-  <div className="min-h-screen bg-gray-100 p-6 flex flex-col items-center">
-
-    {/* PREVIEW */}
-    <div className="bg-white w-[340px] p-5 shadow-2xl rounded-2xl border border-gray-200 text-[12px] font-mono">
-
-      {/* HEADER */}
-      <div className="text-center mb-3">
-        <h1 className="font-bold text-sm uppercase text-gray-800">
-          {detailsRecu?.schoolId?.SchoolName || "Établissement"}
-        </h1>
-
-        <p className="text-gray-500 text-[11px]">
-          Reçu de caisse officiel
+  // Vérification de l'existence du paiement
+  if (!detailsRecu) {
+    return (
+      <div className="p-6 text-center">
+        <p className="font-semibold">
+          Aucun reçu trouvé.
         </p>
       </div>
+    );
+  }
 
-      <div className="border-t border-dashed border-gray-400 my-2"></div>
+  // URL de vérification du reçu
+  const qrValue = `https://academix-app-673b.onrender.com/verify-receipt/${detailsRecu._id}`;
 
-      {/* INFOS REÇU */}
-      <div className="space-y-1">
+  // Informations de l'élève
+  const student = detailsRecu.registerId?.studentId;
+  const classGroup = detailsRecu.registerId?.classGroupId;
+  const school = detailsRecu.schoolId;
 
-        <div className="flex justify-between">
-          <span className="text-gray-600">N° Reçu</span>
-          <span className="font-semibold text-gray-800">
-            {detailsRecu?.paymentNumber || "-"}
-          </span>
+  const studentName = [
+    student?.nom,
+    student?.postnom,
+    student?.prenom,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  // Informations de la classe
+  const classDetails = [
+    classGroup?.name,
+    classGroup?.cycleId?.name,
+    classGroup?.sectionId?.name,
+    classGroup?.optionId?.name,
+    classGroup?.classroomId?.name,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+
+  const receiptDate =
+    detailsRecu.date || detailsRecu.createdAt;
+
+  // Impression du reçu
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-4">
+      <div className="mx-auto max-w-2xl">
+
+        {/* Actions */}
+        <div className="mb-4 flex justify-end print:hidden">
+          <button
+            onClick={handlePrint}
+            className="rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700"
+          >
+            Imprimer le reçu
+          </button>
         </div>
 
-        <div className="flex justify-between">
-          <span className="text-gray-600">Date</span>
-          <span className="text-gray-800">
-            {detailsRecu?.createdAt
-              ? moment(detailsRecu.createdAt).format("DD/MM/YYYY HH:mm")
-              : "-"}
-          </span>
-        </div>
+        {/* Reçu */}
+        <div
+          id="payment-receipt"
+          className="mx-auto w-full max-w-[80mm] bg-white p-4 text-sm text-black shadow-lg print:max-w-none print:shadow-none"
+        >
 
+          {/* En-tête */}
+          <div className="border-b border-dashed border-black pb-3 text-center">
+            <h1 className="text-lg font-bold uppercase">
+              {school?.schoolName || "ÉTABLISSEMENT SCOLAIRE"}
+            </h1>
+
+            {school?.schoolCode && (
+              <p className="text-xs">
+                Code : {school.schoolCode}
+              </p>
+            )}
+
+            <h2 className="mt-3 text-base font-bold uppercase">
+              REÇU DE PAIEMENT
+            </h2>
+          </div>
+
+          {/* Informations du reçu */}
+          <div className="space-y-1 border-b border-dashed border-black py-3">
+            <p>
+              <strong>N° reçu :</strong>{" "}
+              {detailsRecu.paymentNumber || "Non renseigné"}
+            </p>
+
+            <p>
+              <strong>Date :</strong>{" "}
+              {formatDate(receiptDate)}
+            </p>
+
+            <p>
+              <strong>Année scolaire :</strong>{" "}
+              {detailsRecu.yearId?.year || "Non renseignée"}
+            </p>
+
+            <p>
+              <strong>Caissier :</strong>{" "}
+              {detailsRecu.cashierId?.username ||
+                detailsRecu.cashierId?.name ||
+                "Non renseigné"}
+            </p>
+          </div>
+
+          {/* Informations de l'élève */}
+          <div className="space-y-1 border-b border-dashed border-black py-3">
+            <h3 className="mb-2 font-bold uppercase">
+              Informations de l'élève
+            </h3>
+
+            <p>
+              <strong>Nom :</strong>{" "}
+              {studentName || "Non renseigné"}
+            </p>
+
+            <p>
+              <strong>Matricule :</strong>{" "}
+              {student?.matricule || "Non renseigné"}
+            </p>
+
+            <p>
+              <strong>Sexe :</strong>{" "}
+              {student?.sexe || "Non renseigné"}
+            </p>
+
+            <p>
+              <strong>Classe :</strong>{" "}
+              {classDetails || "Non renseignée"}
+            </p>
+          </div>
+
+          {/* Détails du paiement */}
+          <div className="space-y-2 border-b border-dashed border-black py-3">
+            <h3 className="font-bold uppercase">
+              Détails du paiement
+            </h3>
+
+            <p>
+              <strong>Type de frais :</strong>{" "}
+              {getFeeType(detailsRecu.feeType)}
+            </p>
+
+            <p>
+              <strong>Mode de paiement :</strong>{" "}
+              {getPaymentMode(detailsRecu.paymentMode)}
+            </p>
+
+            {detailsRecu.paymentMode === "MONTHLY" &&
+              detailsRecu.month && (
+                <p>
+                  <strong>Mois :</strong>{" "}
+                  {detailsRecu.month}
+                </p>
+              )}
+
+            {detailsRecu.paymentMode === "INSTALLMENT" &&
+              detailsRecu.tranche && (
+                <p>
+                  <strong>Tranche :</strong>{" "}
+                  {detailsRecu.tranche}
+                </p>
+              )}
+
+            <div className="flex items-center justify-between border-t border-black pt-3 text-base">
+              <strong>MONTANT PAYÉ :</strong>
+
+              <strong>
+                {formatAmount(detailsRecu.amountPaid)} FC
+              </strong>
+            </div>
+          </div>
+
+          {/* QR Code de vérification */}
+          <div className="flex flex-col items-center py-4">
+            <QRCodeSVG
+              value={qrValue}
+              size={110}
+              level="M"
+            />
+
+            <p className="mt-2 text-center text-xs">
+              Scannez pour vérifier l'authenticité du reçu.
+            </p>
+          </div>
+
+          {/* Pied du reçu */}
+          <div className="border-t border-dashed border-black pt-3 text-center">
+            <p className="font-semibold">
+              Merci pour votre paiement !
+            </p>
+
+            <p className="mt-1 text-xs">
+              Conservez ce reçu comme preuve de paiement.
+            </p>
+          </div>
+        </div>
       </div>
 
-      <div className="border-t border-dashed border-gray-400 my-3"></div>
+      {/* Impression thermique 80 mm */}
+      <style>
+        {`
+          @media print {
+            @page {
+              size: 80mm auto;
+              margin: 3mm;
+            }
 
-      {/* ÉLÈVE */}
-      <div className="mb-2">
+            body {
+              background: white !important;
+            }
 
-        <div className="font-bold text-gray-800 mb-1">ÉLÈVE</div>
+            body * {
+              visibility: hidden;
+            }
 
-        <div className="font-semibold text-gray-900 uppercase">
-          {detailsRecu?.registerId?.studentId?.nom} {" "}
-          {detailsRecu?.registerId?.studentId?.postnom} {" "}
-          {detailsRecu?.registerId?.studentId?.prenom}
-        </div>
+            #payment-receipt,
+            #payment-receipt * {
+              visibility: visible;
+            }
 
-        <div className="text-gray-700">
-          Matricule : {detailsRecu?.registerId?.studentId?.matricule || "-"}
-        </div>
-
-        <div className="text-gray-700">
-          Niveau : {level || "-"}
-        </div>
-
-        <div className="text-gray-700">
-          Classe : {detailsRecu?.registerId?.classroomId?.name || "-"}
-        </div>
-
-        {option && (
-          <div className="text-gray-700">
-            Option : {option}
-          </div>
-        )}
-
-      </div>
-
-      <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-      {/* PAIEMENT */}
-      <div className="mb-2">
-
-        <div className="font-bold text-gray-800 mb-1">PAIEMENT</div>
-
-        <div className="flex justify-between py-0.5">
-          <span className="text-gray-600">Motif</span>
-          <span className="font-medium text-right max-w-[180px]">
-            {detailsRecu?.typeFee || "-"}
-          </span>
-        </div>
-
-        <div className="flex justify-between py-0.5">
-          <span className="text-gray-600">Mode</span>
-          <span className="font-medium">
-            {detailsRecu?.paymentMode?.toLowerCase() === "tranche"
-              ? "Par tranche"
-              : "Mensuel"}
-          </span>
-        </div>
-
-        {/* TRANCHE */}
-        {detailsRecu?.paymentMode?.toLowerCase() === "tranche" && (
-          <div className="flex justify-between py-0.5">
-            <span className="text-gray-600">Tranche payée</span>
-            <span className="font-medium">
-              {detailsRecu?.tranche || "-"}
-            </span>
-          </div>
-        )}
-
-        {/* MOIS */}
-        {["mois", "mensuel"].includes(
-          detailsRecu?.paymentMode?.toLowerCase()
-        ) && (
-          <div className="flex justify-between py-0.5">
-            <span className="text-gray-600">Mois</span>
-            <span className="font-medium">
-              {getMonthName(detailsRecu?.month)}
-            </span>
-          </div>
-        )}
-
-        <div className="flex justify-between py-1 mt-1 border-t border-gray-200">
-          <span className="font-semibold text-gray-800">Montant payé</span>
-          <span className="font-bold text-green-700">
-            ${Number(detailsRecu?.amountPaid || 0).toLocaleString("fr-FR")}
-          </span>
-        </div>
-
-        {detailsRecu?.typeFee === "frais scolaire" && (
-          <div className="flex justify-between py-1">
-            <span className="font-semibold text-gray-800">Reste à payer</span>
-            <span className="font-bold text-red-600">
-              ${Number(detailsRecu?.registerId?.reste || 0).toLocaleString("fr-FR")}
-            </span>
-          </div>
-        )}
-
-      </div>
-
-      <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-      {/* QR CODE */}
-      {qrImage && (
-        <div className="flex flex-col items-center gap-1">
-
-          <img
-            src={qrImage}
-            alt="QR Code"
-            className="w-[120px] h-[120px]"
-          />
-
-          <p className="text-[10px] text-gray-500 text-center">
-            Scanner pour vérifier l’authenticité du reçu
-          </p>
-
-        </div>
-      )}
-
-      <div className="border-t border-dashed border-gray-400 my-3"></div>
-
-      {/* FOOTER */}
-      <div className="text-center text-[10px] text-gray-500 leading-relaxed">
-        Merci pour votre paiement.<br />
-        Document généré automatiquement par <span className="font-semibold">ACADEMIX ERP SCHOOL</span>.
-      </div>
-
+            #payment-receipt {
+              position: absolute;
+              left: 0;
+              top: 0;
+              width: 74mm;
+              max-width: 74mm;
+              margin: 0;
+              padding: 2mm;
+              box-shadow: none;
+            }
+          }
+        `}
+      </style>
     </div>
-
-    {/* BUTTONS */}
-    <div className="flex gap-4 mt-6">
-
-      <button
-        onClick={handlePrint}
-        className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-xl shadow-md transition-all duration-200"
-      >
-        🖨️ Imprimer
-      </button>
-
-      <button
-        onClick={() => navigate("/register-nofeepaid")}
-        className="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-xl shadow-md transition-all duration-200"
-      >
-        ↩️ Retour
-      </button>
-
-    </div>
-
-  </div>
-);
+  );
 };
 
 export default Receipt;
