@@ -19,6 +19,7 @@ import { useDispatch, useSelector } from "react-redux";
 import PaymentModal from "./PaymentModal";
 import { getAllRegisters } from "../../features/register/registerSlice";
 import { getAllPayment } from "../../features/payment/paymentSlice";
+import { TrendingUp } from "lucide-react";
 
 
 const ITEMS_PER_PAGE = 10;
