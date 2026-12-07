@@ -255,7 +255,7 @@ const Receipt = () => {
               <strong>MONTANT PAYÉ :</strong>
 
               <strong>
-                {formatAmount(detailsRecu.amountPaid)} FC
+                {formatAmount(detailsRecu.amountPaid)} $
               </strong>
             </div>
           </div>

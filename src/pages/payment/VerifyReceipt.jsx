@@ -356,7 +356,7 @@ const VerifyReceipt = () => {
               </span>
 
               <span className="text-lg font-bold text-green-700">
-                {formatAmount(detailsRecu.amountPaid)} FC
+                {formatAmount(detailsRecu.amountPaid)} $
               </span>
             </div>
 
