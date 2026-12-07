@@ -1,4 +1,3 @@
-
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, useNavigate } from "react-router-dom";
@@ -12,7 +11,7 @@ const Receipt = () => {
 
   // Récupération des données depuis Redux
   const { loading, paymentDetails, error } = useSelector(
-    (state) => state.payment
+    (state) => state.payment,
   );
 
   const detailsRecu = paymentDetails;
@@ -24,8 +23,7 @@ const Receipt = () => {
   }, [dispatch, id]);
 
   // Formatage du montant
-  const formatAmount = (amount) =>
-    Number(amount || 0).toLocaleString("fr-FR");
+  const formatAmount = (amount) => Number(amount || 0).toLocaleString("fr-FR");
 
   // Formatage de la date
   const formatDate = (date) => {
@@ -87,9 +85,7 @@ const Receipt = () => {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-lg font-semibold">
-          Chargement du reçu...
-        </p>
+        <p className="text-lg font-semibold">Chargement du reçu...</p>
       </div>
     );
   }
@@ -108,9 +104,7 @@ const Receipt = () => {
   if (!detailsRecu) {
     return (
       <div className="p-6 text-center">
-        <p className="font-semibold">
-          Aucun reçu trouvé.
-        </p>
+        <p className="font-semibold">Aucun reçu trouvé.</p>
       </div>
     );
   }
@@ -123,11 +117,7 @@ const Receipt = () => {
   const classGroup = detailsRecu.registerId?.classGroupId;
   const school = detailsRecu.schoolId;
 
-  const studentName = [
-    student?.nom,
-    student?.postnom,
-    student?.prenom,
-  ]
+  const studentName = [student?.nom, student?.postnom, student?.prenom]
     .filter(Boolean)
     .join(" ");
 
@@ -142,15 +132,26 @@ const Receipt = () => {
     .filter(Boolean)
     .join(" - ");
 
-  const receiptDate =
-    detailsRecu.date || detailsRecu.createdAt;
+  const receiptDate = detailsRecu.date || detailsRecu.createdAt;
 
   return (
     <div className="min-h-screen bg-gray-100 p-4">
       <div className="mx-auto max-w-2xl">
-
         {/* Actions */}
-        <div className="mb-4 flex justify-end print:hidden">
+        <div className="mb-4 flex items-center justify-between print:hidden">
+          <button
+            onClick={() => {
+              if (detailsRecu.feeType === "REGISTRATION") {
+                navigate("/register-nofeepaid");
+              } else {
+                navigate("/caisse");
+              }
+            }}
+            className="rounded bg-gray-600 px-5 py-2 font-semibold text-white hover:bg-gray-700"
+          >
+            ← Retour
+          </button>
+
           <button
             onClick={handlePrint}
             className="rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700"
@@ -164,7 +165,6 @@ const Receipt = () => {
           id="payment-receipt"
           className="mx-auto w-full max-w-[80mm] bg-white p-4 text-sm text-black shadow-lg print:max-w-none print:shadow-none"
         >
-
           {/* En-tête */}
           <div className="border-b border-dashed border-black pb-3 text-center">
             <h1 className="text-lg font-bold uppercase">
@@ -172,9 +172,7 @@ const Receipt = () => {
             </h1>
 
             {school?.schoolCode && (
-              <p className="text-xs">
-                Code : {school.schoolCode}
-              </p>
+              <p className="text-xs">Code : {school.schoolCode}</p>
             )}
 
             <h2 className="mt-3 text-base font-bold uppercase">
@@ -190,8 +188,7 @@ const Receipt = () => {
             </p>
 
             <p>
-              <strong>Date :</strong>{" "}
-              {formatDate(receiptDate)}
+              <strong>Date :</strong> {formatDate(receiptDate)}
             </p>
 
             <p>
@@ -214,8 +211,7 @@ const Receipt = () => {
             </h3>
 
             <p>
-              <strong>Nom :</strong>{" "}
-              {studentName || "Non renseigné"}
+              <strong>Nom :</strong> {studentName || "Non renseigné"}
             </p>
 
             <p>
@@ -224,25 +220,20 @@ const Receipt = () => {
             </p>
 
             <p>
-              <strong>Sexe :</strong>{" "}
-              {student?.sexe || "Non renseigné"}
+              <strong>Sexe :</strong> {student?.sexe || "Non renseigné"}
             </p>
 
             <p>
-              <strong>Classe :</strong>{" "}
-              {classDetails || "Non renseignée"}
+              <strong>Classe :</strong> {classDetails || "Non renseignée"}
             </p>
           </div>
 
           {/* Détails du paiement */}
           <div className="space-y-2 border-b border-dashed border-black py-3">
-            <h3 className="font-bold uppercase">
-              Détails du paiement
-            </h3>
+            <h3 className="font-bold uppercase">Détails du paiement</h3>
 
             <p>
-              <strong>Type de frais :</strong>{" "}
-              {getFeeType(detailsRecu.feeType)}
+              <strong>Type de frais :</strong> {getFeeType(detailsRecu.feeType)}
             </p>
 
             <p>
@@ -250,38 +241,29 @@ const Receipt = () => {
               {getPaymentMode(detailsRecu.paymentMode)}
             </p>
 
-            {detailsRecu.paymentMode === "MONTHLY" &&
-              detailsRecu.month && (
-                <p>
-                  <strong>Mois :</strong>{" "}
-                  {detailsRecu.month}
-                </p>
-              )}
+            {detailsRecu.paymentMode === "MONTHLY" && detailsRecu.month && (
+              <p>
+                <strong>Mois :</strong> {detailsRecu.month}
+              </p>
+            )}
 
             {detailsRecu.paymentMode === "INSTALLMENT" &&
               detailsRecu.tranche && (
                 <p>
-                  <strong>Tranche :</strong>{" "}
-                  {detailsRecu.tranche}
+                  <strong>Tranche :</strong> {detailsRecu.tranche}
                 </p>
               )}
 
             <div className="flex items-center justify-between border-t border-black pt-3 text-base">
               <strong>MONTANT PAYÉ :</strong>
 
-              <strong>
-                {formatAmount(detailsRecu.amountPaid)} $
-              </strong>
+              <strong>{formatAmount(detailsRecu.amountPaid)} $</strong>
             </div>
           </div>
 
           {/* QR Code de vérification */}
           <div className="flex flex-col items-center py-4">
-            <QRCodeSVG
-              value={qrValue}
-              size={110}
-              level="M"
-            />
+            <QRCodeSVG value={qrValue} size={110} level="M" />
 
             <p className="mt-2 text-center text-xs">
               Scannez pour vérifier l'authenticité du reçu.
@@ -290,9 +272,7 @@ const Receipt = () => {
 
           {/* Pied du reçu */}
           <div className="border-t border-dashed border-black pt-3 text-center">
-            <p className="font-semibold">
-              Merci pour votre paiement !
-            </p>
+            <p className="font-semibold">Merci pour votre paiement !</p>
 
             <p className="mt-1 text-xs">
               Conservez ce reçu comme preuve de paiement.
