@@ -304,6 +304,9 @@ export const allPayments = (params = {}) =>
 export const currentPayments = () =>
   API.get("/api/payment/current");
 
+export const verifyPublicReceipt = (paymentId) =>
+  API.get(`/api/payment/${paymentId}/verify`);
+
 // Récupérer les détails d'un paiement
 export const getPaymentById = (paymentId) =>
   API.get(`/api/payment/${paymentId}`);

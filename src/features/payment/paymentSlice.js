@@ -30,7 +30,8 @@ export const newRegisterPaid = createAsyncThunk(
       }
 
       toast?.success(
-        response.data.message || "Paiement d'inscription enregistré avec succès."
+        response.data.message ||
+          "Paiement d'inscription enregistré avec succès."
       );
 
       navigate?.(`/receipt/${payment._id}`);
@@ -64,7 +65,8 @@ export const newPaid = createAsyncThunk(
       }
 
       toast?.success(
-        response.data.message || "Paiement des frais scolaires enregistré avec succès."
+        response.data.message ||
+          "Paiement des frais scolaires enregistré avec succès."
       );
 
       navigate?.(`/receipt/${payment._id}`);
@@ -131,7 +133,7 @@ export const getAllCurrentPaid = createAsyncThunk(
 );
 
 /* ================================================= */
-/* GET PAYMENT DETAILS / RECEIPT */
+/* GET PAYMENT DETAILS / INTERNAL RECEIPT */
 /* ================================================= */
 
 export const getRegisterRecu = createAsyncThunk(
@@ -139,6 +141,22 @@ export const getRegisterRecu = createAsyncThunk(
   async (paymentId, { rejectWithValue }) => {
     try {
       const response = await api.getPaymentById(paymentId);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
+/* ================================================= */
+/* PUBLIC RECEIPT VERIFICATION */
+/* ================================================= */
+
+export const verifyPublicReceipt = createAsyncThunk(
+  "payment/publicReceiptVerification",
+  async (paymentId, { rejectWithValue }) => {
+    try {
+      const response = await api.verifyPublicReceipt(paymentId);
       return response.data;
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
@@ -170,7 +188,14 @@ const initialState = {
   registerPaid: null,
   tuitionPaid: null,
 
+  // Paiements et reçus internes
   paymentDetails: null,
+
+  // Vérification publique par QR code
+  publicReceiptDetails: null,
+  publicReceiptLoading: false,
+  publicReceiptError: null,
+
   studentPaymentHistory: null,
 
   paymentList: [],
@@ -196,6 +221,12 @@ const paymentSlice = createSlice({
 
     clearPaymentDetails: (state) => {
       state.paymentDetails = null;
+    },
+
+    clearPublicReceipt: (state) => {
+      state.publicReceiptDetails = null;
+      state.publicReceiptLoading = false;
+      state.publicReceiptError = null;
     },
 
     clearStudentPaymentHistory: (state) => {
@@ -263,7 +294,8 @@ const paymentSlice = createSlice({
 
       .addCase(getAllPayment.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || "Impossible de charger les paiements.";
+        state.error =
+          action.payload || "Impossible de charger les paiements.";
       })
 
       /* --------------------------------------------- */
@@ -283,7 +315,9 @@ const paymentSlice = createSlice({
 
       .addCase(getAllRegisterPaid.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || "Impossible de charger les paiements d'inscription.";
+        state.error =
+          action.payload ||
+          "Impossible de charger les paiements d'inscription.";
       })
 
       /* --------------------------------------------- */
@@ -303,11 +337,12 @@ const paymentSlice = createSlice({
 
       .addCase(getAllCurrentPaid.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || "Impossible de charger les paiements courants.";
+        state.error =
+          action.payload || "Impossible de charger les paiements courants.";
       })
 
       /* --------------------------------------------- */
-      /* PAYMENT DETAILS / RECEIPT */
+      /* INTERNAL PAYMENT DETAILS / RECEIPT */
       /* --------------------------------------------- */
 
       .addCase(getRegisterRecu.pending, (state) => {
@@ -323,7 +358,31 @@ const paymentSlice = createSlice({
 
       .addCase(getRegisterRecu.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || "Impossible de récupérer le reçu.";
+        state.error =
+          action.payload || "Impossible de récupérer le reçu.";
+      })
+
+      /* --------------------------------------------- */
+      /* PUBLIC RECEIPT VERIFICATION */
+      /* --------------------------------------------- */
+
+      .addCase(verifyPublicReceipt.pending, (state) => {
+        state.publicReceiptLoading = true;
+        state.publicReceiptError = null;
+        state.publicReceiptDetails = null;
+      })
+
+      .addCase(verifyPublicReceipt.fulfilled, (state, action) => {
+        state.publicReceiptLoading = false;
+        state.publicReceiptDetails = action.payload?.data || null;
+        state.publicReceiptError = null;
+      })
+
+      .addCase(verifyPublicReceipt.rejected, (state, action) => {
+        state.publicReceiptLoading = false;
+        state.publicReceiptDetails = null;
+        state.publicReceiptError =
+          action.payload || "Impossible de vérifier ce reçu.";
       })
 
       /* --------------------------------------------- */
@@ -343,15 +402,25 @@ const paymentSlice = createSlice({
 
       .addCase(getStudentPaymentHistory.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || "Impossible de récupérer l'historique.";
+        state.error =
+          action.payload || "Impossible de récupérer l'historique.";
       });
   },
 });
 
+/* ================================================= */
+/* EXPORT ACTIONS */
+/* ================================================= */
+
 export const {
   clearPaymentError,
   clearPaymentDetails,
+  clearPublicReceipt,
   clearStudentPaymentHistory,
 } = paymentSlice.actions;
+
+/* ================================================= */
+/* EXPORT REDUCER */
+/* ================================================= */
 
 export default paymentSlice.reducer;

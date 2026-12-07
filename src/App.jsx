@@ -193,8 +193,9 @@ useEffect(() => {
         </Route>
 
         {/* ================= REDIRECT ================= */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
         <Route path="/verify-receipt/:id" element={<VerifyReceipt />} />
+        
+        <Route path="*" element={<Navigate to="/login" replace />} />
         
 
       </Routes>

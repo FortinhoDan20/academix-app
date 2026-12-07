@@ -4,7 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import moment from "moment";
 import "moment/locale/fr";
 import { useDispatch, useSelector } from "react-redux";
-import { getRegisterRecu } from "../../features/payment/paymentSlice";
+
+import {
+  verifyPublicReceipt,
+  clearPublicReceipt,
+} from "../../features/payment/paymentSlice";
 
 moment.locale("fr");
 
@@ -13,20 +17,38 @@ const VerifyReceipt = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  // Récupération du paiement depuis Redux
-  const { loading, paymentDetails, error } = useSelector(
-    (state) => state.payment
-  );
+  /* ============================================= */
+  /* PUBLIC RECEIPT STATE */
+  /* ============================================= */
 
-  const detailsRecu = paymentDetails;
+  const {
+    publicReceiptLoading,
+    publicReceiptDetails,
+    publicReceiptError,
+  } = useSelector((state) => state.payment);
+
+  const detailsRecu = publicReceiptDetails;
+
+  /* ============================================= */
+  /* LOAD PUBLIC RECEIPT */
+  /* ============================================= */
 
   useEffect(() => {
+    dispatch(clearPublicReceipt());
+
     if (id) {
-      dispatch(getRegisterRecu(id));
+      dispatch(verifyPublicReceipt(id));
     }
+
+    return () => {
+      dispatch(clearPublicReceipt());
+    };
   }, [dispatch, id]);
 
-  // Nom du mois
+  /* ============================================= */
+  /* HELPERS */
+  /* ============================================= */
+
   const getMonthName = (month) => {
     const months = [
       "",
@@ -47,39 +69,44 @@ const VerifyReceipt = () => {
     return months[Number(month)] || "-";
   };
 
-  // Type de frais
   const getFeeType = (feeType) => {
     switch (feeType) {
       case "REGISTRATION":
         return "Frais d'inscription";
+
       case "TUITION":
         return "Frais scolaires";
+
       default:
         return "Non renseigné";
     }
   };
 
-  // Mode de paiement
   const getPaymentMode = (mode) => {
     switch (mode) {
       case "CASH":
         return "Paiement comptant";
+
       case "MONTHLY":
         return "Paiement mensuel";
+
       case "INSTALLMENT":
         return "Paiement par tranche";
+
       default:
         return "Non renseigné";
     }
   };
 
-  // Formatage du montant
   const formatAmount = (amount) => {
     return Number(amount || 0).toLocaleString("fr-FR");
   };
 
-  // Chargement
-  if (loading) {
+  /* ============================================= */
+  /* LOADING */
+  /* ============================================= */
+
+  if (publicReceiptLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-white">
         <div className="text-center">
@@ -93,8 +120,11 @@ const VerifyReceipt = () => {
     );
   }
 
-  // Reçu introuvable ou erreur API
-  if (error || !detailsRecu) {
+  /* ============================================= */
+  /* INVALID RECEIPT */
+  /* ============================================= */
+
+  if (publicReceiptError || !detailsRecu) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-red-50 p-6">
         <div className="bg-white p-6 rounded-2xl shadow text-center max-w-sm">
@@ -105,21 +135,25 @@ const VerifyReceipt = () => {
           </h2>
 
           <p className="text-gray-600 mt-2">
-            Ce reçu n'existe pas ou n'a pas pu être vérifié.
+            {publicReceiptError ||
+              "Ce reçu n'existe pas ou n'a pas pu être vérifié."}
           </p>
 
           <button
-            onClick={() => navigate("/")}
+            onClick={() => navigate(-1)}
             className="mt-5 bg-blue-600 text-white px-5 py-2 rounded-xl hover:bg-blue-700 transition"
           >
-            Retour à l'accueil
+            Retour
           </button>
         </div>
       </div>
     );
   }
 
-  // Données liées au paiement
+  /* ============================================= */
+  /* PAYMENT DATA */
+  /* ============================================= */
+
   const student = detailsRecu.registerId?.studentId;
   const classGroup = detailsRecu.registerId?.classGroupId;
   const school = detailsRecu.schoolId;
@@ -140,13 +174,17 @@ const VerifyReceipt = () => {
   const paymentDate =
     detailsRecu.date || detailsRecu.createdAt;
 
+  /* ============================================= */
+  /* VERIFIED RECEIPT */
+  /* ============================================= */
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-green-50 flex items-center justify-center p-4">
 
-      {/* CARTE DE VÉRIFICATION */}
+      {/* RECEIPT CARD */}
       <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-gray-100">
 
-        {/* EN-TÊTE */}
+        {/* HEADER */}
         <div className="bg-gradient-to-r from-blue-700 to-blue-900 p-6 text-center text-white">
           <h1 className="text-lg font-bold uppercase tracking-wide">
             {school?.schoolName || "ÉTABLISSEMENT SCOLAIRE"}
@@ -163,7 +201,7 @@ const VerifyReceipt = () => {
           </p>
         </div>
 
-        {/* STATUT */}
+        {/* VERIFICATION STATUS */}
         <div className="text-center mt-5">
           <div className="inline-flex items-center gap-2 bg-green-100 text-green-700 px-4 py-2 rounded-full font-bold text-sm shadow-sm">
             <span>✔</span>
@@ -171,7 +209,7 @@ const VerifyReceipt = () => {
           </div>
         </div>
 
-        {/* INFORMATIONS DE L'ÉLÈVE */}
+        {/* STUDENT INFORMATION */}
         <div className="mt-5 mx-5 rounded-2xl border border-gray-100 bg-gray-50 p-5 shadow-sm">
 
           <div className="mb-4 flex items-center gap-2">
@@ -237,10 +275,11 @@ const VerifyReceipt = () => {
                 {classroom || "-"}
               </span>
             </div>
+
           </div>
         </div>
 
-        {/* INFORMATIONS DU PAIEMENT */}
+        {/* PAYMENT INFORMATION */}
         <div className="mx-5 mt-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-5 shadow-sm">
 
           <div className="mb-4 flex items-center gap-2">
@@ -255,7 +294,7 @@ const VerifyReceipt = () => {
 
           <div className="space-y-3 text-sm">
 
-            {/* NUMÉRO DU REÇU */}
+            {/* RECEIPT NUMBER */}
             <div className="flex justify-between gap-3 border-b border-blue-100 pb-2">
               <span className="text-gray-600">N° reçu</span>
 
@@ -264,7 +303,7 @@ const VerifyReceipt = () => {
               </span>
             </div>
 
-            {/* TYPE DE FRAIS */}
+            {/* FEE TYPE */}
             <div className="flex justify-between gap-3 border-b border-blue-100 pb-2">
               <span className="text-gray-600">Motif</span>
 
@@ -273,7 +312,7 @@ const VerifyReceipt = () => {
               </span>
             </div>
 
-            {/* MODE DE PAIEMENT */}
+            {/* PAYMENT MODE */}
             <div className="flex justify-between gap-3 border-b border-blue-100 pb-2">
               <span className="text-gray-600">
                 Mode de paiement
@@ -284,7 +323,7 @@ const VerifyReceipt = () => {
               </span>
             </div>
 
-            {/* MOIS */}
+            {/* MONTH */}
             {detailsRecu.paymentMode === "MONTHLY" && (
               <div className="flex justify-between gap-3 border-b border-blue-100 pb-2">
                 <span className="text-gray-600">
@@ -297,7 +336,7 @@ const VerifyReceipt = () => {
               </div>
             )}
 
-            {/* TRANCHE */}
+            {/* INSTALLMENT */}
             {detailsRecu.paymentMode === "INSTALLMENT" && (
               <div className="flex justify-between gap-3 border-b border-blue-100 pb-2">
                 <span className="text-gray-600">
@@ -310,7 +349,7 @@ const VerifyReceipt = () => {
               </div>
             )}
 
-            {/* MONTANT */}
+            {/* AMOUNT */}
             <div className="flex justify-between items-center gap-3 border-b border-blue-100 pb-2">
               <span className="text-gray-600">
                 Montant payé
@@ -321,7 +360,7 @@ const VerifyReceipt = () => {
               </span>
             </div>
 
-            {/* DATE */}
+            {/* PAYMENT DATE */}
             <div className="flex justify-between gap-3">
               <span className="text-gray-600">
                 Date de paiement
@@ -333,10 +372,11 @@ const VerifyReceipt = () => {
                   : "-"}
               </span>
             </div>
+
           </div>
         </div>
 
-        {/* PIED DE PAGE */}
+        {/* FOOTER */}
         <div className="text-center text-xs text-gray-500 py-5 px-4 border-t mt-5 bg-gray-50">
           <p className="font-medium text-gray-700">
             ✔ Document vérifié dans Academix ERP
@@ -350,6 +390,7 @@ const VerifyReceipt = () => {
             Référence : {detailsRecu._id}
           </p>
         </div>
+
       </div>
     </div>
   );
