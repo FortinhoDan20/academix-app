@@ -1,12 +1,13 @@
 
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { getRegisterRecu } from "../../features/payment/paymentSlice";
 
 const Receipt = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { id } = useParams();
 
   // Récupération des données depuis Redux
@@ -61,6 +62,25 @@ const Receipt = () => {
       default:
         return "Non renseigné";
     }
+  };
+
+  // Impression du reçu et retour automatique
+  const handlePrint = () => {
+    const returnPath =
+      detailsRecu.feeType === "REGISTRATION"
+        ? "/register-nofeepaid"
+        : "/caisse";
+
+    const handleAfterPrint = () => {
+      window.removeEventListener("afterprint", handleAfterPrint);
+      navigate(returnPath);
+    };
+
+    window.addEventListener("afterprint", handleAfterPrint, {
+      once: true,
+    });
+
+    window.print();
   };
 
   // État de chargement
@@ -124,11 +144,6 @@ const Receipt = () => {
 
   const receiptDate =
     detailsRecu.date || detailsRecu.createdAt;
-
-  // Impression du reçu
-  const handlePrint = () => {
-    window.print();
-  };
 
   return (
     <div className="min-h-screen bg-gray-100 p-4">
