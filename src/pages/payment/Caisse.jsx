@@ -491,449 +491,506 @@ const Caisse = () => {
   // AFFICHAGE
   // --------------------------------------------------
 
-  return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
 
-      <PaymentModal
-        open={openModal}
-        student={selectedStudent}
-        onClose={closePaymentModal}
-      />
+return (
+  <div className="min-h-screen bg-[#F4F6FC] p-4 md:p-7 space-y-7">
 
-      {/* HEADER */}
+    <PaymentModal
+      open={openModal}
+      student={selectedStudent}
+      onClose={closePaymentModal}
+    />
 
-      <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:flex-row md:items-center">
+    {/* HEADER PRINCIPAL */}
+    <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#172554] via-[#263B83] to-[#4F46E5] p-7 md:p-9 text-white shadow-xl shadow-indigo-200/50">
+
+      <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
+      <div className="absolute -bottom-28 right-40 h-64 w-64 rounded-full bg-cyan-400/10 blur-2xl" />
+
+      <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <div className="rounded-xl bg-sky-100 p-2 text-sky-700">
-              <Wallet size={22} />
-            </div>
-
-            <span className="text-sm font-semibold uppercase tracking-wider text-sky-700">
-              Gestion financière
-            </span>
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold tracking-wider text-indigo-100 backdrop-blur">
+            <Sparkles size={15} />
+            ESPACE FINANCIER
           </div>
 
-          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">
-            Caisse scolaire
+          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">
+            Gestion de la caisse
           </h1>
 
-          <p className="mt-2 text-sm text-slate-500">
-            Suivi des frais d'inscription et des frais scolaires à encaisser.
+          <p className="mt-3 max-w-xl text-sm leading-6 text-indigo-100 md:text-base">
+            Gérez les encaissements, suivez les paiements et contrôlez
+            les frais scolaires de votre établissement.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            dispatch(getAllRegisters());
-            dispatch(getAllPayment());
-          }}
-          disabled={registersLoading || paymentsLoading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw
-            size={17}
-            className={
-              registersLoading || paymentsLoading ? "animate-spin" : ""
-            }
-          />
-          Actualiser
-        </button>
-      </div>
-
-      {/* STATISTIQUES */}
-
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-        <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">
-                En attente de paiement
-              </p>
-              <h2 className="mt-2 text-3xl font-bold text-red-600">
-                {waitingCount}
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Inscriptions avec un montant restant
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-red-50 p-3 text-red-600">
-              <AlertCircle size={26} />
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">
-                Paiement aujourd'hui
-              </p>
-              <h2 className="mt-2 text-2xl font-bold text-sky-700">
-                {formatMoney(todayAmount)}
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                {todayPayments.length} transaction(s)
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-sky-50 p-3 text-sky-700">
-              <CreditCard size={26} />
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">
-                Paiement au cours du mois
-              </p>
-              <h2 className="mt-2 text-2xl font-bold text-violet-700">
-                {formatMoney(monthAmount)}
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                {monthPayments.length} transaction(s)
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-violet-50 p-3 text-violet-700">
-              <CalendarDays size={26} />
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">
-                Montant à encaisser
-              </p>
-              <h2 className="mt-2 text-2xl font-bold text-emerald-700">
-                {formatMoney(totalAmountExpected)}
-              </h2>
-              <p className="mt-1 text-xs text-slate-400">
-                Solde restant de la sélection
-              </p>
-            </div>
-
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-              <Wallet size={26} />
-            </div>
-          </div>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              dispatch(getAllRegisters());
+              dispatch(getAllPayment());
+            }}
+            disabled={registersLoading || paymentsLoading}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
+          >
+            <RefreshCw
+              size={17}
+              className={
+                registersLoading || paymentsLoading ? "animate-spin" : ""
+              }
+            />
+            Actualiser
+          </button>
         </div>
 
       </div>
 
-      {/* TABLEAU ET FILTRES */}
+      <div className="relative z-10 mt-8 flex flex-wrap gap-6 border-t border-white/15 pt-5 text-sm text-indigo-100">
+        <div className="flex items-center gap-2">
+          <Users size={17} />
+          <span>{registers.length} inscriptions chargées</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <CalendarDays size={17} />
+          <span>{moment().format("DD MMMM YYYY")}</span>
+        </div>
+      </div>
+    </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    {/* STATISTIQUES */}
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
 
-        <div className="border-b border-slate-200 p-5">
+      {/* EN ATTENTE */}
+      <div className="group relative overflow-hidden rounded-3xl border border-rose-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-rose-100">
+        <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-rose-50 transition group-hover:scale-125" />
 
-          <div className="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">
+              En attente de paiement
+            </p>
+            <h2 className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900">
+              {waitingCount}
+            </h2>
+            <p className="mt-2 text-xs font-medium text-rose-600">
+              Inscriptions avec un solde restant
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 p-4 text-white shadow-lg shadow-rose-200">
+            <AlertCircle size={25} />
+          </div>
+        </div>
+      </div>
+
+      {/* AUJOURD'HUI */}
+      <div className="group relative overflow-hidden rounded-3xl border border-sky-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-100">
+        <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-sky-50 transition group-hover:scale-125" />
+
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">
+              Paiements aujourd'hui
+            </p>
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">
+              {formatMoney(todayAmount)}
+            </h2>
+            <p className="mt-2 text-xs font-medium text-sky-600">
+              {todayPayments.length} transaction(s)
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-gradient-to-br from-sky-500 to-blue-700 p-4 text-white shadow-lg shadow-sky-200">
+            <CreditCard size={25} />
+          </div>
+        </div>
+      </div>
+
+      {/* MOIS */}
+      <div className="group relative overflow-hidden rounded-3xl border border-violet-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-100">
+        <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-violet-50 transition group-hover:scale-125" />
+
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">
+              Paiements du mois
+            </p>
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">
+              {formatMoney(monthAmount)}
+            </h2>
+            <p className="mt-2 text-xs font-medium text-violet-600">
+              {monthPayments.length} transaction(s)
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-purple-700 p-4 text-white shadow-lg shadow-violet-200">
+            <TrendingUp size={25} />
+          </div>
+        </div>
+      </div>
+
+      {/* MONTANT À ENCAISSER */}
+      <div className="group relative overflow-hidden rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-100">
+        <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-emerald-50 transition group-hover:scale-125" />
+
+        <div className="relative flex items-start justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">
+              Montant à encaisser
+            </p>
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-emerald-700">
+              {formatMoney(totalAmountExpected)}
+            </h2>
+            <p className="mt-2 text-xs font-medium text-emerald-600">
+              Solde restant de la sélection
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 text-white shadow-lg shadow-emerald-200">
+            <Wallet size={25} />
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    {/* ZONE DE GESTION */}
+    <div className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-sm">
+
+      {/* TITRE DE LA ZONE */}
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white p-6 md:flex-row md:items-center">
+
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-indigo-100 p-3 text-indigo-700">
+              <Users size={22} />
+            </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Élèves en attente de paiement
+              <h2 className="text-xl font-bold text-slate-900">
+                Élèves en attente
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {filteredStudents.length} résultat(s) correspondant aux filtres
+                Suivi des dossiers et encaissement des frais
               </p>
             </div>
+          </div>
+        </div>
 
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              <Filter size={16} />
-              Réinitialiser les filtres
-            </button>
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-700">
+          <span className="h-2 w-2 rounded-full bg-indigo-500" />
+          {filteredStudents.length} résultat(s)
+        </div>
+      </div>
+
+      {/* FILTRES */}
+      <div className="border-b border-slate-100 bg-[#FAFBFF] p-6">
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <Filter size={17} className="text-indigo-600" />
+            Recherche et filtres pédagogiques
           </div>
 
-          {/* RECHERCHE */}
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="rounded-lg px-3 py-2 text-xs font-bold text-indigo-600 transition hover:bg-indigo-50"
+          >
+            Réinitialiser les filtres
+          </button>
+        </div>
 
-          <div className="mb-4">
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute left-3 top-3.5 text-slate-400"
-              />
-
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher par matricule, nom, postnom ou prénom..."
-                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
-              />
-            </div>
+        <div className="mb-4">
+          <div className="relative">
+            <Search
+              size={19}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher un élève par nom, matricule..."
+              className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+            />
           </div>
+        </div>
 
-          {/* FILTRES PÉDAGOGIQUES */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <select
+            value={selectedCycle}
+            onChange={(e) => handleCycleChange(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          >
+            <option value="">Tous les cycles</option>
+            {cycles.map((cycle) => (
+              <option key={cycle} value={cycle}>{cycle}</option>
+            ))}
+          </select>
 
+          {selectedCycleIsSecondary && (
             <select
-              value={selectedCycle}
-              onChange={(e) => handleCycleChange(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
+              value={selectedSubCycle}
+              onChange={(e) => handleSubCycleChange(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
-              <option value="">Tous les cycles</option>
-              {cycles.map((cycle) => (
-                <option key={cycle} value={cycle}>
-                  {cycle}
+              <option value="">Tous les sous-cycles</option>
+              {subCycles.map((subCycle) => (
+                <option key={subCycle} value={subCycle}>
+                  {subCycle === "ORIENTATION"
+                    ? "Orientation"
+                    : subCycle === "HUMANITIES"
+                      ? "Humanités"
+                      : subCycle}
                 </option>
               ))}
             </select>
+          )}
 
-            {selectedCycleIsSecondary && (
+          {showHumanitiesFields && (
+            <>
               <select
-                value={selectedSubCycle}
-                onChange={(e) => handleSubCycleChange(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
+                value={selectedSection}
+                onChange={(e) => handleSectionChange(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
               >
-                <option value="">Tous les sous-cycles</option>
-                {subCycles.map((subCycle) => (
-                  <option key={subCycle} value={subCycle}>
-                    {subCycle === "ORIENTATION"
-                      ? "Orientation"
-                      : subCycle === "HUMANITIES"
-                        ? "Humanités"
-                        : subCycle}
-                  </option>
+                <option value="">Toutes les sections</option>
+                {sections.map((section) => (
+                  <option key={section} value={section}>{section}</option>
                 ))}
               </select>
-            )}
 
-            {showHumanitiesFields && (
-              <>
-                <select
-                  value={selectedSection}
-                  onChange={(e) => handleSectionChange(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
-                >
-                  <option value="">Toutes les sections</option>
-                  {sections.map((section) => (
-                    <option key={section} value={section}>
-                      {section}
-                    </option>
-                  ))}
-                </select>
+              <select
+                value={selectedOption}
+                onChange={(e) => handleOptionChange(e.target.value)}
+                disabled={!selectedSection}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                <option value="">Toutes les options</option>
+                {options.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            </>
+          )}
 
-                <select
-                  value={selectedOption}
-                  onChange={(e) => handleOptionChange(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
-                  disabled={!selectedSection}
-                >
-                  <option value="">Toutes les options</option>
-                  {options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+          <select
+            value={selectedGroup}
+            onChange={(e) => setSelectedGroup(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          >
+            <option value="">Tous les groupes pédagogiques</option>
+            {groups.map((group) => (
+              <option key={group} value={group}>{group}</option>
+            ))}
+          </select>
 
-            <select
-              value={selectedGroup}
-              onChange={(e) => setSelectedGroup(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
-            >
-              <option value="">Tous les groupes pédagogiques</option>
-              {groups.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                </option>
-              ))}
-            </select>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          >
+            <option value="">Toutes les années scolaires</option>
+            {years.map((year) => (
+              <option key={year} value={year}>{year}</option>
+            ))}
+          </select>
 
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
-            >
-              <option value="">Toutes les années scolaires</option>
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-
-          </div>
         </div>
+      </div>
 
-        {/* ERREUR */}
+      {/* ERREUR */}
+      {registersError && (
+        <div className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {registersError}
+        </div>
+      )}
 
-        {registersError && (
-          <div className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {registersError}
-          </div>
-        )}
+      {/* TABLEAU */}
+      <div className="overflow-x-auto">
 
-        {/* TABLEAU */}
+        <table className="w-full min-w-[1050px]">
 
-        <div className="overflow-x-auto">
+          <thead>
+            <tr className="bg-[#F8FAFF] text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+              <th className="px-6 py-5">Matricule</th>
+              <th className="px-6 py-5">Élève</th>
+              <th className="px-6 py-5">Groupe pédagogique</th>
+              <th className="px-6 py-5">Cycle</th>
+              <th className="px-6 py-5">Année scolaire</th>
+              <th className="px-6 py-5">Reste à payer</th>
+              <th className="px-6 py-5">Statut</th>
+              <th className="px-6 py-5 text-center">Action</th>
+            </tr>
+          </thead>
 
-          <table className="w-full min-w-[1000px]">
+          <tbody className="divide-y divide-slate-100">
 
-            <thead>
-              <tr className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-                <th className="px-5 py-4">Matricule</th>
-                <th className="px-5 py-4">Élève</th>
-                <th className="px-5 py-4">Groupe pédagogique</th>
-                <th className="px-5 py-4">Cycle</th>
-                <th className="px-5 py-4">Année scolaire</th>
-                <th className="px-5 py-4">Montant restant</th>
-                <th className="px-5 py-4">Statut</th>
-                <th className="px-5 py-4 text-center">Action</th>
+            {registersLoading ? (
+              <tr>
+                <td colSpan="8" className="px-6 py-16 text-center">
+                  <div className="flex flex-col items-center gap-3 text-slate-500">
+                    <RefreshCw size={28} className="animate-spin text-indigo-600" />
+                    <span className="text-sm font-medium">
+                      Chargement des inscriptions...
+                    </span>
+                  </div>
+                </td>
               </tr>
-            </thead>
-
-            <tbody className="divide-y divide-slate-100">
-
-              {registersLoading ? (
-                <tr>
-                  <td colSpan="8" className="px-5 py-12 text-center text-slate-500">
-                    Chargement des inscriptions...
-                  </td>
-                </tr>
-              ) : currentStudents.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="px-5 py-12 text-center">
-                    <div className="flex flex-col items-center gap-2 text-slate-400">
+            ) : currentStudents.length === 0 ? (
+              <tr>
+                <td colSpan="8" className="px-6 py-16 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="rounded-2xl bg-slate-100 p-5 text-slate-400">
                       <Users size={32} />
-                      <p className="font-medium text-slate-600">
-                        Aucun élève en attente de paiement
-                      </p>
-                      <p className="text-sm">
-                        Modifiez vos filtres ou réinitialisez la recherche.
-                      </p>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                currentStudents.map((student) => {
-                  const status = getPaymentStatus(student);
-                  const group = student?.classGroupId || {};
+                    <p className="font-bold text-slate-700">
+                      Aucun élève trouvé
+                    </p>
+                    <p className="text-sm text-slate-400">
+                      Modifiez les filtres ou réinitialisez la recherche.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              currentStudents.map((student) => {
+                const status = getPaymentStatus(student);
+                const group = student?.classGroupId || {};
 
-                  return (
-                    <tr
-                      key={student?._id}
-                      className="transition hover:bg-slate-50"
-                    >
-                      <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-slate-700">
+                return (
+                  <tr
+                    key={student?._id}
+                    className="group transition duration-200 hover:bg-indigo-50/40"
+                  >
+                    <td className="whitespace-nowrap px-6 py-5">
+                      <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">
                         {student?.studentId?.matricule || "—"}
-                      </td>
+                      </span>
+                    </td>
 
-                      <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-800">
-                          {getStudentName(student) || "Nom indisponible"}
-                        </p>
-                      </td>
+                    <td className="px-6 py-5">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 text-sm font-extrabold text-indigo-700">
+                          {(student?.studentId?.nom || "?").charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-800">
+                            {getStudentName(student) || "Nom indisponible"}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            Élève inscrit
+                          </p>
+                        </div>
+                      </div>
+                    </td>
 
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        <p className="font-medium text-slate-700">
-                          {group?.name || "—"}
-                        </p>
-                        <p className="text-xs text-slate-400">
-                          {getObjectName(group?.classroomId)}
-                        </p>
-                      </td>
+                    <td className="px-6 py-5">
+                      <p className="font-semibold text-slate-700">
+                        {group?.name || "—"}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {getObjectName(group?.classroomId)}
+                      </p>
+                    </td>
 
-                      <td className="px-5 py-4 text-sm text-slate-600">
-                        {getObjectName(group?.cycleId) || "—"}
-                      </td>
+                    <td className="px-6 py-5 text-sm text-slate-600">
+                      {getObjectName(group?.cycleId) || "—"}
+                    </td>
 
-                      <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
-                        {getObjectName(student?.yearId) || "—"}
-                      </td>
+                    <td className="whitespace-nowrap px-6 py-5 text-sm text-slate-600">
+                      {getObjectName(student?.yearId) || "—"}
+                    </td>
 
-                      <td className="whitespace-nowrap px-5 py-4 text-sm font-bold text-red-600">
+                    <td className="whitespace-nowrap px-6 py-5">
+                      <span className="font-extrabold text-rose-600">
                         {formatMoney(getOutstandingAmount(student))}
-                      </td>
+                      </span>
+                    </td>
 
-                      <td className="px-5 py-4">
-                        <span
-                          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${status.className}`}
-                        >
-                          {status.label}
-                        </span>
-                      </td>
+                    <td className="px-6 py-5">
+                      <span className={`inline-flex whitespace-nowrap items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold ${status.className}`}>
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        {status.label}
+                      </span>
+                    </td>
 
-                      <td className="px-5 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => openPaymentModal(student)}
-                          className="rounded-lg bg-sky-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-900"
-                        >
-                          Encaisser
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
+                    <td className="px-6 py-5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openPaymentModal(student)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-200 transition duration-200 hover:-translate-y-0.5 hover:from-indigo-700 hover:to-blue-700 hover:shadow-lg active:scale-95"
+                      >
+                        <CreditCard size={15} />
+                        Encaisser
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
 
-            </tbody>
-          </table>
-        </div>
+          </tbody>
+        </table>
+      </div>
 
-        {/* PAGINATION */}
+      {/* PAGINATION */}
+      <div className="flex flex-col justify-between gap-4 border-t border-slate-100 bg-[#FAFBFF] px-6 py-5 sm:flex-row sm:items-center">
 
-        <div className="flex flex-col justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center">
-
-          <p className="text-sm text-slate-500">
-            Affichage de{" "}
+        <p className="text-sm text-slate-500">
+          Affichage de{" "}
+          <span className="font-bold text-slate-800">
             {filteredStudents.length === 0
               ? 0
               : (currentPage - 1) * ITEMS_PER_PAGE + 1}
-            {" "}à{" "}
-            {Math.min(
-              currentPage * ITEMS_PER_PAGE,
-              filteredStudents.length
-            )}
-            {" "}sur {filteredStudents.length} élèves
-          </p>
+          </span>
+          {" "}à{" "}
+          <span className="font-bold text-slate-800">
+            {Math.min(currentPage * ITEMS_PER_PAGE, filteredStudents.length)}
+          </span>
+          {" "}sur{" "}
+          <span className="font-bold text-slate-800">
+            {filteredStudents.length}
+          </span>
+          {" "}élèves
+        </p>
 
-          <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
 
-            <button
-              type="button"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft size={18} />
-            </button>
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft size={18} />
+          </button>
 
-            <span className="px-3 text-sm font-medium text-slate-600">
-              Page {currentPage} / {totalPages}
-            </span>
+          <span className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700">
+            {currentPage} / {totalPages}
+          </span>
 
-            <button
-              type="button"
-              disabled={currentPage >= totalPages}
-              onClick={() =>
-                setCurrentPage((page) => Math.min(totalPages, page + 1))
-              }
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight size={18} />
-            </button>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() =>
+              setCurrentPage((page) => Math.min(totalPages, page + 1))
+            }
+            className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronRight size={18} />
+          </button>
 
-          </div>
         </div>
-
       </div>
+
     </div>
-  );
+  </div>
+);
+
 };
 
 export default Caisse;
