@@ -148,10 +148,9 @@ export const disableClassroom = (id) =>
 
 export const enableClassroom = (id) => API.patch(`/api/classroom/${id}/enable`);
 
-
- // =================================================
- // CLASS GROUP API
- // =================================================
+// =================================================
+// CLASS GROUP API
+// =================================================
 
 export const addNewClassGroup = (data) =>
   API.post("/api/class-group/add", data);
@@ -167,8 +166,6 @@ export const disableClassGroup = (id) =>
 
 export const enableClassGroup = (id) =>
   API.patch(`/api/class-group/${id}/enable`);
-
-
 
 /* ================================================= */
 /* YEAR */
@@ -186,17 +183,40 @@ export const addNewFees = (data) => API.post("/api/fees/add", data);
 
 export const getAllFees = () => API.get("/api/fees/all");
 
+
 /* ================================================= */
-/* USER */
+/* USER API */
 /* ================================================= */
 
-export const addUser = (data) => API.post("/api/user/add-user", data);
+// Création d'un utilisateur scolaire par ADMIN
+export const addUser = (data) =>
+  API.post("/api/user/add-user", data);
 
-export const getAllUsers = () => API.get("/api/user/all_users");
+// Provisionnement initial d'un ADMIN ou PROMOTER
+// par SUPER_ADMIN
+export const provisionSchoolUser = (data) =>
+  API.post("/api/user/provision-school-user", data);
 
-export const getSchoolUsers = () => API.get("/api/user/school-users");
+// Tous les utilisateurs de la plateforme
+export const getAllUsers = () =>
+  API.get("/api/user/all-users");
 
-export const getUser = (id) => API.get(`/api/user/${id}`);
+// Utilisateurs de l'établissement connecté
+export const getSchoolUsers = () =>
+  API.get("/api/user/school-users");
+
+// Détails d'un utilisateur
+export const getUser = (id) =>
+  API.get(`/api/user/${id}`);
+
+// Modification du nom d'un utilisateur
+export const updateUser = (id, data) =>
+  API.patch(`/api/user/user/update/${id}`, data);
+
+// Activation ou désactivation d'un utilisateur
+export const toggleUserStatus = (id) =>
+  API.patch(`/api/user/toggle/${id}`);
+
 
 /* ================================================= */
 /* STUDENT */
@@ -218,11 +238,12 @@ export const getStudentById = (id) => API.get(`/api/student/${id}`);
 export const getStudents = getStudentById;
 
 // Rechercher un élève pour une réinscription
-export const searchStudents = (search) => API.get("/api/student/search", { params: { search }, });
+export const searchStudents = (search) =>
+  API.get("/api/student/search", { params: { search } });
 
 // Modifier le dossier d'un élève
-export const updateStudent = (id, data) => API.patch(`/api/student/${id}`, data);
-
+export const updateStudent = (id, data) =>
+  API.patch(`/api/student/${id}`, data);
 
 /* ================================================= */
 /* REGISTER */
@@ -237,8 +258,7 @@ export const allRegistersNoFeePaid = () =>
   API.get("/api/register/no-registration-fee-paid");
 
 // Statistiques des inscriptions
-export const getRegistrationStats = () =>
-  API.get("/api/register/stats");
+export const getRegistrationStats = () => API.get("/api/register/stats");
 
 // Inscriptions d'un étudiant
 export const getRegistrationsByStudent = (studentId) =>
@@ -249,8 +269,7 @@ export const getRegistrationsByClassGroup = (classGroupId) =>
   API.get(`/api/register/class-group/${classGroupId}`);
 
 // Créer une inscription ou réinscription
-export const createRegistration = (data) =>
-  API.post("/api/register", data);
+export const createRegistration = (data) => API.post("/api/register", data);
 
 // Modifier une inscription
 export const updateRegistration = (registrationId, data) =>
@@ -277,20 +296,12 @@ export const completeRegistration = (registrationId) =>
   API.patch(`/api/register/${registrationId}/complete`);
 
 
-
-
-/* ================================================= */
-/* PAYMENT*/
-/* ================================================= */
-
-
 /* ================================================= */
 /* PAYMENT */
 /* ================================================= */
 
 // Créer un paiement : inscription ou frais scolaires
-export const addPayment = (data) =>
-  API.post("/api/payment", data);
+export const addPayment = (data) => API.post("/api/payment", data);
 
 // Alias temporaire pour conserver la compatibilité
 // avec PaymentModal.jsx qui utilise encore addRegisterPaid
@@ -301,8 +312,7 @@ export const allPayments = (params = {}) =>
   API.get("/api/payment/all", { params });
 
 // Récupérer les paiements de l'année scolaire courante
-export const currentPayments = () =>
-  API.get("/api/payment/current");
+export const currentPayments = () => API.get("/api/payment/current");
 
 export const verifyPublicReceipt = (paymentId) =>
   API.get(`/api/payment/${paymentId}/verify`);
@@ -320,40 +330,26 @@ export const AllPayments = allPayments;
 export const AllCurrentPaid = currentPayments;
 export const getRegisterRecu = getPaymentById;
 
-
-
 /* ================================================= */
 /* FILE UPLOAD */
 /* ================================================= */
 
-
-export const uploadFileToCloudinary = (
-  file,
-  category,
-  onProgress,
-) => {
+export const uploadFileToCloudinary = (file, category, onProgress) => {
   const formData = new FormData();
 
   formData.append("file", file);
 
-  return API.post(
-    `/api/upload-file/${category}`,
-    formData,
-    {
-      onUploadProgress: (progressEvent) => {
-        if (progressEvent.total) {
-          const percentCompleted = Math.round(
-            (progressEvent.loaded * 100) /
-              progressEvent.total,
-          );
+  return API.post(`/api/upload-file/${category}`, formData, {
+    onUploadProgress: (progressEvent) => {
+      if (progressEvent.total) {
+        const percentCompleted = Math.round(
+          (progressEvent.loaded * 100) / progressEvent.total,
+        );
 
-          onProgress?.(percentCompleted);
-        }
-      },
+        onProgress?.(percentCompleted);
+      }
     },
-  );
+  });
 };
-
-
 
 export default API;

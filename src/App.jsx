@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { ToastContainer } from "react-toastify";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 
 import "./css/style.css";
 import "./charts/ChartjsConfig";
@@ -12,7 +12,7 @@ import MainLayout from "./layout.js/MainLayout";
 /* ================= AUTH ================= */
 import Login from "./pages/auth/Login";
 
-/* ================= PAGES ================= */
+/* ================= DASHBOARDS ================= */
 import Dashboard from "./pages/Dashoard1";
 
 /* USERS */
@@ -64,6 +64,7 @@ import StatistiqueEntreprise from "./pages/rapport/StatistiqueEntreprise";
 
 import ProtectedRoute from "./pages/protected/ProtectedRoute";
 import { setUser } from "./features/auth/authSlice";
+
 import Profile from "./pages/student/ProfileStudent";
 import Students from "./pages/student/Students";
 import ListNoFeePaid from "./pages/payment/ListNoFeePaid";
@@ -72,10 +73,16 @@ import VerifyReceipt from "./pages/payment/VerifyReceipt";
 import ListCurrentPaid from "./pages/payment/ListCurrentPaid";
 import PaymentReport from "./pages/rapportPDF/PaymentReport";
 import ClassGroup from "./pages/classroom/ClassGroup";
+import AdminDashboard from "./pages/dashboards/AdminDashboard";
 
 function App() {
   const location = useLocation();
   const dispatch = useDispatch();
+
+  /* ================= AUTH USER ================= */
+  const authUser = useSelector((state) => state.auth?.user);
+  const user = authUser?.user || authUser || {};
+  const role = String(user?.role || "").toUpperCase();
 
   /* ================= SCROLL TOP ================= */
   useEffect(() => {
@@ -85,29 +92,23 @@ function App() {
   }, [location.pathname]);
 
   /* ================= RESTORE USER ================= */
-useEffect(() => {
+  useEffect(() => {
+    const storedProfile = localStorage.getItem("profile");
 
-  const storedProfile = localStorage.getItem("profile");
+    if (!storedProfile || storedProfile === "undefined") return;
 
-  if (!storedProfile || storedProfile === "undefined") return;
+    try {
+      const parsed = JSON.parse(storedProfile);
 
-  try {
-
-    const parsed = JSON.parse(storedProfile);
-
-    if (parsed?.token) {
-      dispatch(setUser(parsed));
-    } else {
+      if (parsed?.token) {
+        dispatch(setUser(parsed));
+      } else {
+        localStorage.removeItem("profile");
+      }
+    } catch (error) {
       localStorage.removeItem("profile");
     }
-
-  } catch (error) {
-
-
-    localStorage.removeItem("profile");
-  }
-
-}, [dispatch]);
+  }, [dispatch]);
 
   return (
     <>
@@ -128,75 +129,82 @@ useEffect(() => {
           }
         >
 
-          {/* DASHBOARD */}
-          <Route index element={<Dashboard />} />
+          {/* ================= DASHBOARD ================= */}
+          <Route
+            index
+            element={
+              role === "ADMIN"
+                ? <AdminDashboard />
+                : <Dashboard />
+            }
+          />
 
-          {/* USERS */}
+          {/* ================= USERS ================= */}
           <Route path="/users" element={<Utilisateur />} />
           <Route path="/add-new-user" element={<AddUser />} />
           <Route path="/users/view/:id" element={<DetailsInfos />} />
           <Route path="/edit-user" element={<EditUser />} />
 
-          {/* SCHOOL */}
+          {/* ================= SCHOOL ================= */}
           <Route path="/list-school" element={<School />} />
           <Route path="/add-new-school" element={<AddSchool />} />
           <Route path="/edit-school" element={<EditSchool />} />
           <Route path="/details-school" element={<DetailsSchool />} />
 
-          {/* CYCLE */}
+          {/* ================= CYCLE ================= */}
           <Route path="/cycle-list" element={<Cycle />} />
 
-          {/* SECTION */}
+          {/* ================= SECTION ================= */}
           <Route path="/section-list" element={<Section />} />
 
-          {/* OPTION */}
+          {/* ================= OPTION ================= */}
           <Route path="/option-list" element={<Option />} />
 
-          {/* CLASSROOM */}
+          {/* ================= CLASSROOM ================= */}
           <Route path="/classroom-list" element={<Classrroom />} />
           <Route path="/classroom-group" element={<ClassGroup />} />
 
-          {/* FEES */}
+          {/* ================= FEES ================= */}
           <Route path="/fees-list" element={<Fees />} />
 
-          {/* PAYMENT */}
+          {/* ================= PAYMENT ================= */}
           <Route path="/add-new-paid" element={<NewPaid />} />
           <Route path="/list-paid" element={<ListPaid />} />
           <Route path="/list-current-paid" element={<ListCurrentPaid />} />
           <Route path="/caisse" element={<Caisse />} />
           <Route path="/register-nofeepaid" element={<ListNoFeePaid />} />
           <Route path="/receipt/:id" element={<Receipt />} />
-           
 
-          {/* STUDENT */}
+          {/* ================= STUDENT ================= */}
           <Route path="/list-inscrit" element={<ListInscrit />} />
           <Route path="/details-student/:id" element={<StudentDetails />} />
           <Route path="/profile-student" element={<Profile />} />
           <Route path="/student-dossier/:id" element={<StudentDossier />} />
           <Route path="/students" element={<Students />} />
 
-          {/* RAPPORT */}
+          {/* ================= RAPPORT ================= */}
           <Route path="/rapport-global" element={<RapportGlobal />} />
           <Route path="/rapport-caisse" element={<RapportCaisse />} />
           <Route path="/rapport-entreprise" element={<RapportEntreprise />} />
-          <Route path="/paiements/rapport" element={<PaymentReport />}/>
-          
+          <Route path="/paiements/rapport" element={<PaymentReport />} />
 
-          {/* STATISTIQUES */}
+          {/* ================= STATISTIQUES ================= */}
           <Route path="/statistique-global" element={<StatistiqueGlobal />} />
           <Route path="/statistique-academix" element={<StatistiqueEntreprise />} />
 
-       
-
-         
-
         </Route>
 
+        {/* ================= PUBLIC RECEIPT VERIFICATION ================= */}
+        <Route
+          path="/verify-receipt/:id"
+          element={<VerifyReceipt />}
+        />
+
         {/* ================= REDIRECT ================= */}
-        <Route path="/verify-receipt/:id" element={<VerifyReceipt />} />
-        
-        <Route path="*" element={<Navigate to="/login" replace />} />
-        
+        <Route
+          path="*"
+          element={<Navigate to="/login" replace />}
+        />
 
       </Routes>
     </>

@@ -1,37 +1,64 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+} from "react";
 
 const ThemeContext = createContext({
-  currentTheme: 'light',
+  currentTheme: "light",
   changeCurrentTheme: () => {},
 });
 
-export default function ThemeProvider({children}) {  
-  const persistedTheme = localStorage.getItem('theme');
-  const [theme, setTheme] = useState(persistedTheme || 'light');
+const getInitialTheme = () => {
+  try {
+    const persistedTheme = localStorage.getItem("theme");
+
+    return persistedTheme === "dark" ? "dark" : "light";
+  } catch (error) {
+    return "light";
+  }
+};
+
+export default function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(getInitialTheme);
 
   const changeCurrentTheme = (newTheme) => {
+    if (newTheme !== "light" && newTheme !== "dark") {
+      return;
+    }
+
     setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
+
+    try {
+      localStorage.setItem("theme", newTheme);
+    } catch (error) {
+      console.error("Impossible de sauvegarder le thème :", error);
+    }
   };
 
   useEffect(() => {
-    document.documentElement.classList.add('**:transition-none!');
-    if (theme === 'light') {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.style.colorScheme = 'light';
-    } else {
-      document.documentElement.classList.add('dark');
-      document.documentElement.style.colorScheme = 'dark';
-    }
+    const root = document.documentElement;
 
-    const transitionTimeout = setTimeout(() => {
-      document.documentElement.classList.remove('**:transition-none!');
-    }, 1);
-    
-    return () => clearTimeout(transitionTimeout);
+    // Appliquer le thème sur toute l'application
+    root.classList.toggle("dark", theme === "dark");
+
+    // Adapter les contrôles natifs du navigateur
+    root.style.colorScheme = theme;
+
   }, [theme]);
 
-  return <ThemeContext.Provider value={{ currentTheme: theme, changeCurrentTheme }}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider
+      value={{
+        currentTheme: theme,
+        changeCurrentTheme,
+      }}
+    >
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export const useThemeProvider = () => useContext(ThemeContext);

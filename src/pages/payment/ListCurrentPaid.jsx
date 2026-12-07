@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Search,
@@ -9,136 +10,342 @@ import {
   AlertCircle,
   UserCheck,
   TrendingUp,
+  GraduationCap,
+  CalendarDays,
+  Receipt,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from "lucide-react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { getAllCurrentPaid } from "../../features/payment/paymentSlice";
-import { useSelector } from "react-redux";
 import PageLoader from "./PageLoader";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { useNavigate } from "react-router-dom";
+
+const ITEMS_PER_PAGE = 10;
+
+const formatAmount = (amount) =>
+  Number(amount || 0).toLocaleString("fr-FR");
+
+const getFeeTypeLabel = (feeType) => {
+  if (feeType === "REGISTRATION") return "Frais d'inscription";
+  if (feeType === "TUITION") return "Frais scolaires";
+  return "Non défini";
+};
+
+const getSubCycleLabel = (value) => {
+  if (value === "ORIENTATION") return "Orientation";
+  if (value === "HUMANITIES") return "Humanités";
+  return value || "-";
+};
+
+const uniqueSorted = (values) =>
+  [...new Set(values.filter((value) => value !== null && value !== undefined && value !== ""))]
+    .sort((a, b) => String(a).localeCompare(String(b), "fr"));
 
 const ListCurrentPaid = () => {
-  const [selectedClass, setSelectedClass] = useState("");
+  const dispatch = useDispatch();
+
+  // Recherche
+  const [search, setSearch] = useState("");
+
+  // Filtres pédagogiques
   const [selectedYear, setSelectedYear] = useState("");
   const [selectedCycle, setSelectedCycle] = useState("");
-  const [selectedOption, setSelectedOption] = useState("");
-  const [selectedTypeFees, setSelectedTypeFees] = useState("");
+  const [selectedSubCycle, setSelectedSubCycle] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
+  const [selectedOption, setSelectedOption] = useState("");
+  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedTypeFees, setSelectedTypeFees] = useState("");
+
+  // Pagination et export
   const [currentPage, setCurrentPage] = useState(1);
   const [exportingPDF, setExportingPDF] = useState(false);
+
+  // IMPORTANT : getAllCurrentPaid remplit currentPayments
   const {
-    paymentList = [],
+    currentPayments = [],
     loading,
     error,
   } = useSelector((state) => state.payment);
 
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
+  const paymentList = Array.isArray(currentPayments)
+    ? currentPayments
+    : [];
 
-  const itemsPerPage = 10;
+  useEffect(() => {
+    dispatch(getAllCurrentPaid());
+  }, [dispatch]);
 
-  const { classes, cycles, sections, options, years, typeFees } =
-    useMemo(() => {
-      return {
-        classes: [
-          ...new Set(
-            paymentList
-              .map((p) => p?.registerId?.classroomId?.name)
-              .filter(Boolean),
-          ),
-        ].sort(),
+  const handleRefresh = () => {
+    dispatch(getAllCurrentPaid());
+  };
 
-        cycles: [
-          ...new Set(
-            paymentList
-              .map((p) => p?.registerId?.cycleId?.name)
-              .filter(Boolean),
-          ),
-        ].sort(),
+  // Accès aux données
+  const getStudent = (payment) =>
+    payment?.registerId?.studentId || {};
 
-        sections: [
-          ...new Set(
-            paymentList
-              .map((p) => p?.registerId?.sectionId?.name)
-              .filter(Boolean),
-          ),
-        ].sort(),
+  const getClassGroup = (payment) =>
+    payment?.registerId?.classGroupId || {};
 
-        options: [
-          ...new Set(
-            paymentList
-              .map((p) => p?.registerId?.optionId?.name)
-              .filter(Boolean),
-          ),
-        ].sort(),
+  const getYear = (payment) =>
+    payment?.registerId?.yearId?.year ||
+    payment?.yearId?.year ||
+    "";
 
-        years: [
-          ...new Set(
-            paymentList.map((p) => p?.registerId?.yearId?.year).filter(Boolean),
-          ),
-        ].sort(),
+  const getClassroom = (payment) =>
+    getClassGroup(payment)?.classroomId?.name || "";
 
-        typeFees: [
-          ...new Set(paymentList.map((p) => p?.typeFee).filter(Boolean)),
-        ].sort(),
-      };
-    }, [paymentList]);
+  const getCycle = (payment) =>
+    getClassGroup(payment)?.cycleId?.name || "";
+
+  const getSubCycle = (payment) =>
+    getClassGroup(payment)?.subCycle || "";
+
+  const getSection = (payment) =>
+    getClassGroup(payment)?.sectionId?.name || "";
+
+  const getOption = (payment) =>
+    getClassGroup(payment)?.optionId?.name || "";
+
+  // --------------------------------------------------
+  // FILTRES DÉPENDANTS
+  // Les options affichées dépendent des choix précédents
+  // --------------------------------------------------
+
+  const yearOptions = useMemo(
+    () => uniqueSorted(paymentList.map(getYear)),
+    [paymentList]
+  );
+
+  const paymentsForCycles = useMemo(
+    () =>
+      paymentList.filter(
+        (payment) =>
+          !selectedYear || getYear(payment) === selectedYear
+      ),
+    [paymentList, selectedYear]
+  );
+
+  const cycleOptions = useMemo(
+    () => uniqueSorted(paymentsForCycles.map(getCycle)),
+    [paymentsForCycles]
+  );
+
+  const paymentsForSubCycles = useMemo(
+    () =>
+      paymentsForCycles.filter(
+        (payment) =>
+          !selectedCycle || getCycle(payment) === selectedCycle
+      ),
+    [paymentsForCycles, selectedCycle]
+  );
+
+  const subCycleOptions = useMemo(
+    () => uniqueSorted(paymentsForSubCycles.map(getSubCycle)),
+    [paymentsForSubCycles]
+  );
+
+  const paymentsForSections = useMemo(
+    () =>
+      paymentsForSubCycles.filter(
+        (payment) =>
+          !selectedSubCycle ||
+          getSubCycle(payment) === selectedSubCycle
+      ),
+    [paymentsForSubCycles, selectedSubCycle]
+  );
+
+  const sectionOptions = useMemo(
+    () => uniqueSorted(paymentsForSections.map(getSection)),
+    [paymentsForSections]
+  );
+
+  const paymentsForOptions = useMemo(
+    () =>
+      paymentsForSections.filter(
+        (payment) =>
+          !selectedSection ||
+          getSection(payment) === selectedSection
+      ),
+    [paymentsForSections, selectedSection]
+  );
+
+  const optionOptions = useMemo(
+    () => uniqueSorted(paymentsForOptions.map(getOption)),
+    [paymentsForOptions]
+  );
+
+  const paymentsForClasses = useMemo(
+    () =>
+      paymentsForOptions.filter(
+        (payment) =>
+          !selectedOption ||
+          getOption(payment) === selectedOption
+      ),
+    [paymentsForOptions, selectedOption]
+  );
+
+  const classOptions = useMemo(
+    () => uniqueSorted(paymentsForClasses.map(getClassroom)),
+    [paymentsForClasses]
+  );
+
+  // --------------------------------------------------
+  // GESTION DES CHANGEMENTS DE FILTRES
+  // Quand un filtre parent change, les filtres enfants
+  // sont réinitialisés pour éviter les combinaisons invalides.
+  // --------------------------------------------------
+
+  const handleYearChange = (value) => {
+    setSelectedYear(value);
+    setSelectedCycle("");
+    setSelectedSubCycle("");
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedClass("");
+  };
+
+  const handleCycleChange = (value) => {
+    setSelectedCycle(value);
+    setSelectedSubCycle("");
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedClass("");
+  };
+
+  const handleSubCycleChange = (value) => {
+    setSelectedSubCycle(value);
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedClass("");
+  };
+
+  const handleSectionChange = (value) => {
+    setSelectedSection(value);
+    setSelectedOption("");
+    setSelectedClass("");
+  };
+
+  const handleOptionChange = (value) => {
+    setSelectedOption(value);
+    setSelectedClass("");
+  };
+
+  // --------------------------------------------------
+  // FILTRAGE FINAL DES PAIEMENTS
+  // --------------------------------------------------
 
   const filteredPayments = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
     return paymentList.filter((payment) => {
+      const student = getStudent(payment);
+
+      const studentSearch = [
+        student?.nom,
+        student?.postnom,
+        student?.prenom,
+        student?.matricule,
+        payment?.paymentNumber,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      const matchesSearch =
+        !normalizedSearch ||
+        studentSearch.includes(normalizedSearch);
+
+      const matchesYear =
+        !selectedYear || getYear(payment) === selectedYear;
+
+      const matchesCycle =
+        !selectedCycle || getCycle(payment) === selectedCycle;
+
+      const matchesSubCycle =
+        !selectedSubCycle ||
+        getSubCycle(payment) === selectedSubCycle;
+
+      const matchesSection =
+        !selectedSection ||
+        getSection(payment) === selectedSection;
+
+      const matchesOption =
+        !selectedOption || getOption(payment) === selectedOption;
+
+      const matchesClass =
+        !selectedClass ||
+        getClassroom(payment) === selectedClass;
+
+      const matchesFeeType =
+        !selectedTypeFees ||
+        payment?.feeType === selectedTypeFees;
+
       return (
-        (!selectedClass ||
-          payment?.registerId?.classroomId?.name === selectedClass) &&
-        (!selectedYear || payment?.registerId?.yearId?.year === selectedYear) &&
-        (!selectedCycle ||
-          payment?.registerId?.cycleId?.name === selectedCycle) &&
-        (!selectedSection ||
-          payment?.registerId?.sectionId?.name === selectedSection) &&
-        (!selectedOption ||
-          payment?.registerId?.optionId?.name === selectedOption) &&
-        (!selectedTypeFees || payment?.typeFee === selectedTypeFees)
+        matchesSearch &&
+        matchesYear &&
+        matchesCycle &&
+        matchesSubCycle &&
+        matchesSection &&
+        matchesOption &&
+        matchesClass &&
+        matchesFeeType
       );
     });
   }, [
     paymentList,
-    selectedClass,
+    search,
     selectedYear,
     selectedCycle,
+    selectedSubCycle,
     selectedSection,
     selectedOption,
+    selectedClass,
     selectedTypeFees,
   ]);
+
+  // --------------------------------------------------
+  // STATISTIQUES
+  // --------------------------------------------------
+
   const stats = useMemo(() => {
-    // Un seul register par élève
     const registers = [
       ...new Map(
-        filteredPayments.map((p) => [p.registerId?._id, p.registerId]),
+        filteredPayments
+          .filter((payment) => payment?.registerId?._id)
+          .map((payment) => [
+            payment.registerId._id,
+            payment.registerId,
+          ])
       ).values(),
     ];
 
-    // Total déjà payé
     const totalPaid = filteredPayments.reduce(
-      (sum, p) => sum + Number(p.amountPaid || 0),
-      0,
+      (sum, payment) =>
+        sum + Number(payment?.amountPaid || 0),
+      0
     );
 
-    // Total restant
     const totalRemaining = registers.reduce(
-      (sum, r) => sum + Number(r.reste || 0),
-      0,
+      (sum, register) =>
+        sum + Number(register?.reste || 0),
+      0
     );
 
-    // Total attendu
     const totalExpected = totalPaid + totalRemaining;
 
-    // Elèves ayant tout payé
-    const paidStudents = registers.filter((r) => Number(r.reste) === 0).length;
+    const paidStudents = registers.filter(
+      (register) => Number(register?.reste || 0) === 0
+    ).length;
 
     const unpaidStudents = registers.length - paidStudents;
 
     const recoveryRate =
-      totalExpected > 0 ? ((totalPaid / totalExpected) * 100).toFixed(1) : 0;
+      totalExpected > 0
+        ? ((totalPaid / totalExpected) * 100).toFixed(1)
+        : 0;
 
     return {
       totalPaid,
@@ -151,744 +358,795 @@ const ListCurrentPaid = () => {
     };
   }, [filteredPayments]);
 
+  // --------------------------------------------------
+  // RÉINITIALISATION
+  // --------------------------------------------------
+
   const handleResetFilters = () => {
-    setSelectedClass("");
+    setSearch("");
     setSelectedYear("");
     setSelectedCycle("");
+    setSelectedSubCycle("");
     setSelectedSection("");
     setSelectedOption("");
+    setSelectedClass("");
     setSelectedTypeFees("");
+    setCurrentPage(1);
   };
 
-  const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
+  const activeFiltersCount = [
+    search,
+    selectedYear,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+    selectedClass,
+    selectedTypeFees,
+  ].filter(Boolean).length;
 
-  const paginatedPayments = filteredPayments.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
+  // --------------------------------------------------
+  // PAGINATION
+  // --------------------------------------------------
+
+  const totalPages = Math.ceil(
+    filteredPayments.length / ITEMS_PER_PAGE
   );
 
-  const handleExportPDF = async () => {
+  const paginatedPayments = filteredPayments.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    selectedYear,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+    selectedClass,
+    selectedTypeFees,
+    paymentList,
+  ]);
+
+  // --------------------------------------------------
+  // EXPORT PDF
+  // --------------------------------------------------
+
+  const handleExportPDF = () => {
     try {
       setExportingPDF(true);
 
       const doc = new jsPDF("l", "mm", "a4");
-
       const today = new Date();
 
-      // ==========================
-      // FILTRES ACTIFS
-      // ==========================
-
       const filters = {
+        Recherche: search,
         "Année scolaire": selectedYear,
         Cycle: selectedCycle,
+        "Sous-cycle": selectedSubCycle
+          ? getSubCycleLabel(selectedSubCycle)
+          : "",
         Section: selectedSection,
         Option: selectedOption,
         Classe: selectedClass,
-        "Type de frais":
-          selectedTypeFees === "inscription"
-            ? "Frais d'inscription"
-            : selectedTypeFees === "scolarite"
-              ? "Frais scolaires"
-              : selectedTypeFees,
+        "Type de frais": selectedTypeFees
+          ? getFeeTypeLabel(selectedTypeFees)
+          : "",
       };
 
       const activeFilters = Object.entries(filters)
         .filter(([_, value]) => value)
         .map(([key, value]) => `${key} : ${value}`);
 
-      // ==========================
-      // TITRE
-      // ==========================
-
       doc.setFontSize(18);
       doc.setTextColor(15, 23, 42);
-
-      doc.text("RAPPORT DES PAIEMENTS SCOLAIRES", 148, 18, {
-        align: "center",
-      });
+      doc.text(
+        "RAPPORT DES PAIEMENTS SCOLAIRES",
+        148,
+        18,
+        { align: "center" }
+      );
 
       let tableStartY = 35;
 
-      // ==========================
-      // AFFICHAGE DES FILTRES
-      // ==========================
-
       if (activeFilters.length > 0) {
-        doc.setFontSize(12);
-        doc.setTextColor(15, 23, 42);
-
+        doc.setFontSize(11);
         doc.text("FILTRES APPLIQUÉS", 14, 30);
 
-        doc.setFontSize(10);
-        doc.setTextColor(70);
-
+        doc.setFontSize(9);
         activeFilters.forEach((filter, index) => {
-          doc.text(`• ${filter}`, 20, 38 + index * 6);
+          doc.text(`- ${filter}`, 20, 38 + index * 5);
         });
 
-        tableStartY = 45 + activeFilters.length * 6;
+        tableStartY = 45 + activeFilters.length * 5;
       }
 
-      // ==========================
-      // INFORMATIONS RAPPORT
-      // ==========================
-
-      doc.setFontSize(10);
+      doc.setFontSize(9);
       doc.setTextColor(100);
-
-      doc.text(`Date : ${today.toLocaleDateString("fr-FR")}`, 14, tableStartY);
+      doc.text(
+        `Date : ${today.toLocaleDateString("fr-FR")}`,
+        14,
+        tableStartY
+      );
 
       doc.text(
         `Nombre de paiements : ${filteredPayments.length}`,
         14,
-        tableStartY + 6,
+        tableStartY + 5
       );
 
-      // ==========================
-      // DONNEES TABLEAU
-      // ==========================
+      const body = filteredPayments.map((payment, index) => {
+        const student = getStudent(payment);
 
-      const body = filteredPayments.map((p, index) => [
-        index + 1,
-
-        p?.registerId?.studentId?.nom || "",
-
-        p?.registerId?.studentId?.postnom || "",
-
-        p?.registerId?.studentId?.prenom || "",
-
-        p?.paymentNumber || "-",
-
-        `${Number(p?.amountPaid || 0).toLocaleString("fr-FR")} $`,
-      ]);
-
-      // ==========================
-      // CREATION TABLEAU PDF
-      // ==========================
+        return [
+          index + 1,
+          student?.nom || "",
+          student?.postnom || "",
+          student?.prenom || "",
+          student?.matricule || "",
+          getClassroom(payment) || "-",
+          getYear(payment) || "-",
+          payment?.paymentNumber || "-",
+          getFeeTypeLabel(payment?.feeType),
+          `${formatAmount(payment?.amountPaid)} $`,
+        ];
+      });
 
       autoTable(doc, {
-        startY: tableStartY + 15,
-
-        head: [["N°", "Nom", "Postnom", "Prénom", "Reçu", "Montant payé"]],
-
+        startY: tableStartY + 12,
+        head: [[
+          "N°",
+          "Nom",
+          "Postnom",
+          "Prénom",
+          "Matricule",
+          "Classe",
+          "Année",
+          "Reçu",
+          "Type de frais",
+          "Montant payé",
+        ]],
         body,
-
         theme: "grid",
-
         styles: {
-          fontSize: 9,
+          fontSize: 8,
           valign: "middle",
+          cellPadding: 3,
         },
-
         headStyles: {
           fillColor: [15, 23, 42],
           textColor: 255,
           halign: "center",
           fontStyle: "bold",
         },
-
         columnStyles: {
-          0: {
-            halign: "center",
-            cellWidth: 15,
-          },
-
-          4: {
-            halign: "center",
-          },
-
-          5: {
-            halign: "right",
-          },
+          0: { halign: "center", cellWidth: 10 },
+          4: { halign: "center" },
+          6: { halign: "center" },
+          7: { halign: "center" },
+          8: { halign: "center" },
+          9: { halign: "right" },
         },
       });
 
-      // ==========================
-      // AFFICHER PDF NAVIGATEUR
-      // ==========================
-
       const pdfBlob = doc.output("blob");
-
       const pdfUrl = URL.createObjectURL(pdfBlob);
-
       window.open(pdfUrl, "_blank");
-    } catch (error) {
-      console.error("Erreur génération PDF", error);
+
+      setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+    } catch (exportError) {
+      console.error("Erreur génération PDF :", exportError);
     } finally {
       setExportingPDF(false);
     }
   };
 
-  useEffect(() => {
-    dispatch(getAllCurrentPaid());
-  }, [dispatch]);
+  // --------------------------------------------------
+  // CLASSES CSS
+  // --------------------------------------------------
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [
-    selectedClass,
-    selectedYear,
-    selectedCycle,
-    selectedSection,
-    selectedOption,
-    selectedTypeFees,
-  ]);
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100 dark:focus:ring-sky-900/40";
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [paymentList]);
+  const labelClass =
+    "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400";
 
-  if (loading) {
+  // --------------------------------------------------
+  // AFFICHAGE
+  // --------------------------------------------------
+
+  if (loading && paymentList.length === 0) {
     return <PageLoader />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
+
       {/* HEADER */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-            <DollarSign className="text-sky-900" />
-            Paiements scolaires encours
-          </h1>
-          <p className="text-sm text-gray-500">
-            Gestion complète des paiements élèves
-          </p>
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-900 text-white shadow-lg shadow-sky-900/20">
+            <DollarSign size={27} />
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+              Paiements scolaires
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Historique et suivi des paiements des élèves
+            </p>
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCcw
+            size={16}
+            className={loading ? "animate-spin" : ""}
+          />
+          {loading ? "Actualisation..." : "Actualiser"}
+        </button>
       </div>
 
-      {/* STATS CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
-        {/* Montant encaissé */}
-        <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-green-50 to-white dark:from-green-900/20 dark:to-gray-900 border border-green-100 dark:border-green-800/40 p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute top-0 right-0 w-28 h-28 bg-green-100 dark:bg-green-800/20 rounded-full blur-3xl"></div>
+      {/* ERREUR */}
+      {error && (
+        <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
+          <AlertCircle size={20} />
+          <span>{error}</span>
+        </div>
+      )}
 
+      {/* STATISTIQUES */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+        <div className="group relative overflow-hidden rounded-2xl border border-emerald-100 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-emerald-100/70 dark:bg-emerald-900/20 blur-2xl" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Montant encaissé
               </p>
-
-              <h3 className="mt-3 text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                {stats.totalPaid.toLocaleString("fr-FR")} $
+              <h3 className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
+                {formatAmount(stats.totalPaid)} $
               </h3>
-
-              <p className="mt-2 text-sm text-green-700 dark:text-green-400 font-medium">
+              <p className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 Total déjà perçu
               </p>
             </div>
-
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-green-500 text-white shadow-lg shadow-green-500/20">
-              <Wallet size={26} />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md">
+              <Wallet size={23} />
             </div>
           </div>
         </div>
 
-        {/* Reste à encaisser */}
-        <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-red-50 to-white dark:from-red-900/20 dark:to-gray-900 border border-red-100 dark:border-red-800/40 p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute top-0 right-0 w-28 h-28 bg-red-100 dark:bg-red-800/20 rounded-full blur-3xl"></div>
-
+        <div className="group relative overflow-hidden rounded-2xl border border-red-100 dark:border-red-900/50 bg-white dark:bg-slate-900 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-red-100/70 dark:bg-red-900/20 blur-2xl" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Reste à encaisser
               </p>
-
-              <h3 className="mt-3 text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                {stats.totalRemaining.toLocaleString("fr-FR")} $
+              <h3 className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
+                {formatAmount(stats.totalRemaining)} $
               </h3>
-
-              <p className="mt-2 text-sm text-red-700 dark:text-red-400 font-medium">
+              <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
                 Montant restant
               </p>
             </div>
-
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500 text-white shadow-lg shadow-red-500/20">
-              <AlertCircle size={26} />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-500 text-white shadow-md">
+              <AlertCircle size={23} />
             </div>
           </div>
         </div>
 
-        {/* Élèves en règle */}
-        <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-50 to-white dark:from-sky-900/20 dark:to-gray-900 border border-sky-100 dark:border-sky-800/40 p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute top-0 right-0 w-28 h-28 bg-sky-100 dark:bg-sky-800/20 rounded-full blur-3xl"></div>
-
+        <div className="group relative overflow-hidden rounded-2xl border border-sky-100 dark:border-sky-900/50 bg-white dark:bg-slate-900 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-sky-100/70 dark:bg-sky-900/20 blur-2xl" />
           <div className="relative flex items-start justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Élèves en règle
               </p>
-
-              <h3 className="mt-3 text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+              <h3 className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
                 {stats.paidStudents}
-                <span className="text-lg font-semibold text-gray-400">
-                  /{stats.totalStudents}
+                <span className="ml-1 text-base font-semibold text-slate-400">
+                  / {stats.totalStudents}
                 </span>
               </h3>
-
-              <p className="mt-2 text-sm text-sky-700 dark:text-sky-400 font-medium">
+              <p className="mt-2 text-xs font-semibold text-sky-600 dark:text-sky-400">
                 {stats.unpaidStudents} élève(s) restant(s)
               </p>
             </div>
-
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500 text-white shadow-lg shadow-sky-500/20">
-              <UserCheck size={26} />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-sky-500 text-white shadow-md">
+              <UserCheck size={23} />
             </div>
           </div>
         </div>
 
-        {/* Taux de recouvrement */}
-        <div className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-50 to-white dark:from-amber-900/20 dark:to-gray-900 border border-amber-100 dark:border-amber-800/40 p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-          <div className="absolute top-0 right-0 w-28 h-28 bg-amber-100 dark:bg-amber-800/20 rounded-full blur-3xl"></div>
-
+        <div className="group relative overflow-hidden rounded-2xl border border-amber-100 dark:border-amber-900/50 bg-white dark:bg-slate-900 p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-amber-100/70 dark:bg-amber-900/20 blur-2xl" />
           <div className="relative flex items-start justify-between">
             <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Taux de recouvrement
               </p>
-
-              <h3 className="mt-3 text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+              <h3 className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
                 {stats.recoveryRate}%
               </h3>
-
-              {/* Barre de progression */}
-              <div className="mt-4 h-2.5 w-full rounded-full bg-amber-100 dark:bg-amber-900/30 overflow-hidden">
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-amber-100 dark:bg-amber-900/30">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-500"
-                  style={{ width: `${stats.recoveryRate}%` }}
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Number(stats.recoveryRate) || 0
+                    )}%`,
+                  }}
                 />
               </div>
-
-              <p className="mt-3 text-sm text-amber-700 dark:text-amber-400 font-medium">
+              <p className="mt-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
                 Progression des paiements
               </p>
             </div>
-
-            <div className="ml-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-lg shadow-amber-500/20">
-              <TrendingUp size={26} />
+            <div className="ml-3 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white shadow-md">
+              <TrendingUp size={23} />
             </div>
           </div>
         </div>
       </div>
 
-      {/* FILTERS */}
-      <div className="relative overflow-hidden rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl">
-        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600"></div>
+      {/* FILTRES */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
 
-        <div className="p-4 md:p-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-5">
-            <div className="flex items-start gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center shadow-sm">
-                <Filter size={20} className="text-sky-700 dark:text-sky-400" />
+        <div className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 px-5 py-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300">
+                <Filter size={19} />
               </div>
-
               <div>
-                <div className="inline-flex items-center rounded-full bg-sky-50 dark:bg-sky-900/20 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 mb-1">
-                  Recherche avancée
-                </div>
-
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                <h2 className="font-bold text-slate-900 dark:text-white">
                   Filtres des paiements
-                </h3>
-
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 max-w-2xl">
-                  Sélectionnez un ou plusieurs critères pour afficher uniquement
-                  les paiements correspondants.
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Les choix proposés dépendent des filtres précédents
                 </p>
               </div>
             </div>
 
-            <div className="hidden md:flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2 text-xs text-gray-600 dark:text-gray-300">
-              <Search size={14} />
-              <span>Filtrage instantané</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-sky-100 dark:bg-sky-900/40 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                {filteredPayments.length} résultat(s)
+              </span>
+              {activeFiltersCount > 0 && (
+                <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {activeFiltersCount} filtre(s) actif(s)
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5">
+
+          {/* RECHERCHE */}
+          <div className="mb-5">
+            <label className={labelClass}>
+              Recherche d'un paiement
+            </label>
+            <div className="relative">
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Nom, postnom, prénom, matricule ou numéro de reçu..."
+                className={`${inputClass} pl-10 pr-10`}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"
+                >
+                  <X size={17} />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Année scolaire
-              </label>
+          {/* FILTRES PÉDAGOGIQUES */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 
+            <div>
+              <label className={labelClass}>Année scolaire</label>
               <select
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                onChange={(e) => handleYearChange(e.target.value)}
+                className={inputClass}
               >
                 <option value="">Toutes les années</option>
-                {years.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>{year}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Cycle
-              </label>
-
+            <div>
+              <label className={labelClass}>Cycle</label>
               <select
                 value={selectedCycle}
-                onChange={(e) => setSelectedCycle(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                onChange={(e) => handleCycleChange(e.target.value)}
+                disabled={!cycleOptions.length}
+                className={inputClass}
               >
                 <option value="">Tous les cycles</option>
-                {cycles.map((cycle) => (
-                  <option key={cycle} value={cycle}>
-                    {cycle}
+                {cycleOptions.map((cycle) => (
+                  <option key={cycle} value={cycle}>{cycle}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Sous-cycle</label>
+              <select
+                value={selectedSubCycle}
+                onChange={(e) => handleSubCycleChange(e.target.value)}
+                disabled={!selectedCycle || !subCycleOptions.length}
+                className={inputClass}
+              >
+                <option value="">Tous les sous-cycles</option>
+                {subCycleOptions.map((subCycle) => (
+                  <option key={subCycle} value={subCycle}>
+                    {getSubCycleLabel(subCycle)}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Section
-              </label>
-
+            <div>
+              <label className={labelClass}>Section</label>
               <select
                 value={selectedSection}
-                onChange={(e) => setSelectedSection(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                onChange={(e) => handleSectionChange(e.target.value)}
+                disabled={!sectionOptions.length}
+                className={inputClass}
               >
                 <option value="">Toutes les sections</option>
-                {sections.map((section) => (
-                  <option key={section} value={section}>
-                    {section}
-                  </option>
+                {sectionOptions.map((section) => (
+                  <option key={section} value={section}>{section}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Option
-              </label>
-
+            <div>
+              <label className={labelClass}>Option</label>
               <select
                 value={selectedOption}
-                onChange={(e) => setSelectedOption(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                onChange={(e) => handleOptionChange(e.target.value)}
+                disabled={!optionOptions.length}
+                className={inputClass}
               >
                 <option value="">Toutes les options</option>
-                {options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
+                {optionOptions.map((option) => (
+                  <option key={option} value={option}>{option}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Classe
-              </label>
-
+            <div>
+              <label className={labelClass}>Classe</label>
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                disabled={!classOptions.length}
+                className={inputClass}
               >
                 <option value="">Toutes les classes</option>
-                {classes.map((classe) => (
-                  <option key={classe} value={classe}>
-                    {classe}
-                  </option>
+                {classOptions.map((classe) => (
+                  <option key={classe} value={classe}>{classe}</option>
                 ))}
               </select>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Type de frais
-              </label>
-
+            <div>
+              <label className={labelClass}>Type de frais</label>
               <select
                 value={selectedTypeFees}
                 onChange={(e) => setSelectedTypeFees(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-100 shadow-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none"
+                className={`${inputClass} font-medium`}
               >
                 <option value="">Tous les frais</option>
-
-                {typeFees.map((type) => (
-                  <option key={type} value={type}>
-                    {type === "inscription"
-                      ? "Frais d'inscription"
-                      : "Frais scolaires"}
-                  </option>
-                ))}
+                <option value="REGISTRATION">Frais d'inscription</option>
+                <option value="TUITION">Frais scolaires</option>
               </select>
             </div>
           </div>
 
-          <div className="mt-5 border-t border-gray-100 dark:border-gray-800 pt-4">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-              <div className="flex items-center gap-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 px-3 py-2 border border-gray-100 dark:border-gray-700">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300">
-                  <Search size={16} />
-                </div>
+          {/* ACTIONS */}
+          <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 dark:border-slate-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Les listes de choix se mettent à jour selon les critères sélectionnés.
+            </p>
 
-                <div>
-                  <p className="text-xs font-semibold text-gray-800 dark:text-gray-100">
-                    Filtrage intelligent
-                  </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 dark:border-red-900/50 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-red-600 dark:text-red-400 transition hover:bg-red-50 dark:hover:bg-red-950/30"
+              >
+                <RefreshCcw size={16} />
+                Réinitialiser
+              </button>
 
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    Mise à jour automatique des résultats.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  onClick={handleResetFilters}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 dark:border-red-800 bg-white dark:bg-gray-900 px-4 py-2 text-sm font-semibold text-red-600 dark:text-red-400 shadow-sm hover:bg-red-50"
-                >
-                  <RefreshCcw size={16} />
-                  Réinitialiser
-                </button>
-                <button
-                  onClick={handleExportPDF}
-                  disabled={exportingPDF}
-                  className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold text-white shadow-lg transition-all
-    ${
-      exportingPDF
-        ? "bg-gray-400 cursor-not-allowed"
-        : "bg-gradient-to-r from-sky-900 via-blue-800 to-indigo-800 hover:from-sky-800 hover:via-blue-700 hover:to-indigo-700"
-    }
-  `}
-                >
-                  <FileText size={16} />
-                  Exporter le rapport PDF
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleExportPDF}
+                disabled={exportingPDF || filteredPayments.length === 0}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <FileText size={16} />
+                {exportingPDF ? "Génération..." : "Exporter le rapport PDF"}
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* TABLE */}
-      <div className="bg-white dark:bg-gray-900 rounded-2xl border dark:border-gray-800 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-sky-900 text-white">
-            <tr>
-              <th className="w-16 px-4 py-4 text-center font-semibold">N°</th>
+      {/* TABLEAU */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
 
-              <th className="px-5 py-4 text-left font-semibold">Élève</th>
-
-              <th className="px-4 py-4 text-center font-semibold">Classe</th>
-
-              <th className="px-4 py-4 text-center font-semibold">
-                Cycle / Section
-              </th>
-
-              <th className="px-4 py-4 text-center font-semibold">Année</th>
-
-              <th className="px-4 py-4 text-center font-semibold">Reçu</th>
-
-              <th className="px-4 py-4 text-right font-semibold">Montant</th>
-
-              <th className="px-4 py-4 text-center font-semibold">Paiement</th>
-
-              <th className="px-4 py-4 text-center font-semibold">Type</th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {error ? (
-              <tr>
-                <td colSpan={9} className="py-16 text-center">
-                  <div className="inline-flex items-center gap-2 rounded-xl bg-red-50 px-4 py-3 text-red-600 dark:bg-red-900/20 dark:text-red-400">
-                    <span className="text-lg">⚠️</span>
-                    <span className="font-medium">{error}</span>
-                  </div>
-                </td>
-              </tr>
-            ) : filteredPayments.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="py-16 text-center">
-                  <div className="flex flex-col items-center gap-3 text-gray-500 dark:text-gray-400">
-                    <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-2xl">
-                      📭
-                    </div>
-                    <p className="font-medium">Aucun paiement trouvé</p>
-                    <p className="text-sm">
-                      Modifiez les filtres ou vérifiez les données disponibles.
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              paginatedPayments.map((payment, index) => (
-                <tr
-                  key={payment._id}
-                  className="hover:bg-sky-50/60 dark:hover:bg-gray-800/60 transition-colors duration-200"
-                >
-                  {/* Numéro */}
-                  <td className="px-3 py-4 text-center text-sm font-semibold text-gray-500 dark:text-gray-400">
-                    {(currentPage - 1) * itemsPerPage + index + 1}
-                  </td>
-
-                  {/* Élève */}
-                  <td className="px-5 py-4">
-                    <div className="flex flex-col">
-                      <p className="font-semibold text-gray-900 dark:text-white leading-tight">
-                        {payment?.registerId?.studentId?.nom}{" "}
-                        {payment?.registerId?.studentId?.postnom}
-                      </p>
-
-                      <p className="text-sm text-gray-600 dark:text-gray-300">
-                        {payment?.registerId?.studentId?.prenom}
-                      </p>
-
-                      <span className="mt-1 inline-flex w-fit rounded-lg bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
-                        {payment?.registerId?.studentId?.matricule}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* Classe */}
-                  <td className="px-4 py-4 text-center font-medium text-gray-700 dark:text-gray-200">
-                    {payment?.registerId?.classroomId?.name || "-"}
-                  </td>
-
-                  {/* Cycle / Section */}
-                  <td className="px-4 py-4 text-center">
-                    <div className="flex flex-col items-center">
-                      <span className="font-medium text-gray-800 dark:text-gray-200">
-                        {payment?.registerId?.cycleId?.name || "-"}
-                      </span>
-
-                      <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {payment?.registerId?.sectionId?.name ||
-                          "Aucune section"}
-                      </span>
-                    </div>
-                  </td>
-
-                  {/* Année */}
-                  <td className="px-4 py-4 text-center text-gray-700 dark:text-gray-300">
-                    {payment?.registerId?.yearId?.year || "-"}
-                  </td>
-
-                  {/* Reçu */}
-                  <td className="px-4 py-4 text-center">
-                    <span className="inline-flex rounded-lg bg-gray-100 px-3 py-1 font-mono text-xs font-semibold text-sky-700 dark:bg-gray-800 dark:text-sky-300">
-                      {payment?.paymentNumber || "-"}
-                    </span>
-                  </td>
-
-                  {/* Montant */}
-                  <td className="px-4 py-4 text-right">
-                    <span className="text-base font-bold text-green-600 dark:text-green-400">
-                      {Number(payment?.amountPaid || 0).toLocaleString("fr-FR")}{" "}
-                      $
-                    </span>
-                  </td>
-
-                  {/* Mode de paiement */}
-                  <td className="px-4 py-4 text-center">
-                    <span className="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                      {payment?.paymentMode || "Espèces"}
-                    </span>
-                  </td>
-
-                  {/* Type de frais */}
-                  <td className="px-4 py-4 text-center">
-                    <span
-                      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-                        payment?.typeFee === "inscription"
-                          ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-                          : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300"
-                      }`}
-                    >
-                      {payment?.typeFee === "inscription"
-                        ? "Frais d'inscription"
-                        : "Frais scolaires"}
-                    </span>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between px-6 py-5 bg-white dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800 rounded-b-2xl shadow-sm">
-        {/* Infos pagination */}
-        <div className="flex flex-col text-sm text-gray-500 dark:text-gray-400">
-          <span className="font-medium text-gray-700 dark:text-gray-200">
-            Page {currentPage} sur {totalPages || 1}
-          </span>
-
-          <span>
-            Affichage de {paginatedPayments.length} paiement(s) sur{" "}
-            {filteredPayments.length}
-          </span>
-        </div>
-
-        {/* Boutons pagination */}
-        <div className="flex items-center justify-center gap-2 flex-wrap">
-          {/* Précédent */}
-          <button
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((prev) => prev - 1)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-all duration-200 ${
-              currentPage === 1
-                ? "opacity-40 cursor-not-allowed border-gray-200 dark:border-gray-700 text-gray-400"
-                : "border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 hover:shadow-sm"
-            }`}
-          >
-            <span>←</span>
-            <span className="hidden sm:inline">Précédent</span>
-          </button>
-
-          {/* Numéros de pages */}
-          <div className="flex items-center gap-2">
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-              (page) => (
-                <button
-                  key={page}
-                  onClick={() => setCurrentPage(page)}
-                  className={`min-w-[40px] h-10 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                    currentPage === page
-                      ? "bg-sky-900 text-white shadow-lg shadow-sky-900/20 scale-105"
-                      : "border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 hover:shadow-sm"
-                  }`}
-                >
-                  {page}
-                </button>
-              ),
-            )}
+        <div className="flex flex-col gap-3 border-b border-slate-100 dark:border-slate-800 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300">
+              <Receipt size={19} />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900 dark:text-white">
+                Historique des paiements
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Liste des transactions enregistrées
+              </p>
+            </div>
           </div>
 
-          {/* Suivant */}
-          <button
-            disabled={currentPage === totalPages || totalPages === 0}
-            onClick={() => setCurrentPage((prev) => prev + 1)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-medium transition-all duration-200 ${
-              currentPage === totalPages || totalPages === 0
-                ? "opacity-40 cursor-not-allowed border-gray-200 dark:border-gray-700 text-gray-400"
-                : "border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 hover:shadow-sm"
-            }`}
-          >
-            <span className="hidden sm:inline">Suivant</span>
-            <span>→</span>
-          </button>
+          <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            {filteredPayments.length} paiement(s)
+          </span>
         </div>
+
+        {filteredPayments.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400">
+              <Receipt size={28} />
+            </div>
+            <h3 className="font-bold text-slate-800 dark:text-white">
+              Aucun paiement trouvé
+            </h3>
+            <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
+              Aucun paiement ne correspond aux critères sélectionnés.
+              Modifiez les filtres ou réinitialisez la recherche.
+            </p>
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-900 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800"
+              >
+                <RefreshCcw size={15} />
+                Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1100px] text-sm">
+                <thead className="bg-slate-900 text-white">
+                  <tr>
+                    <th className="px-4 py-4 text-center font-semibold">N°</th>
+                    <th className="px-5 py-4 text-left font-semibold">Élève</th>
+                    <th className="px-4 py-4 text-center font-semibold">Classe</th>
+                    <th className="px-4 py-4 text-center font-semibold">Cycle / Section</th>
+                    <th className="px-4 py-4 text-center font-semibold">Année</th>
+                    <th className="px-4 py-4 text-center font-semibold">Reçu</th>
+                    <th className="px-4 py-4 text-center font-semibold">Type de frais</th>
+                    <th className="px-4 py-4 text-center font-semibold">Paiement</th>
+                    <th className="px-4 py-4 text-right font-semibold">Montant</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {paginatedPayments.map((payment, index) => {
+                    const student = getStudent(payment);
+                    const group = getClassGroup(payment);
+                    const isRegistration =
+                      payment?.feeType === "REGISTRATION";
+
+                    return (
+                      <tr
+                        key={payment?._id || index}
+                        className="transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/60"
+                      >
+                        <td className="px-4 py-4 text-center font-semibold text-slate-400">
+                          {(currentPage - 1) * ITEMS_PER_PAGE + index + 1}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 dark:bg-sky-900/30 text-sm font-bold text-sky-700 dark:text-sky-300">
+                              {student?.nom?.charAt(0)?.toUpperCase() || "É"}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 dark:text-white">
+                                {student?.nom || ""} {student?.postnom || ""}
+                              </p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {student?.prenom || ""}
+                              </p>
+                              <span className="mt-1 inline-flex rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                                {student?.matricule || "-"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            <GraduationCap size={14} />
+                            {group?.classroomId?.name || "-"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              {group?.cycleId?.name || "-"}
+                            </span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              {group?.sectionId?.name || "Aucune section"}
+                            </span>
+                            {group?.subCycle && (
+                              <span className="text-[10px] text-slate-400">
+                                {getSubCycleLabel(group.subCycle)}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                            <CalendarDays size={14} />
+                            {getYear(payment) || "-"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <span className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                            {payment?.paymentNumber || "-"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <span
+                            className={`inline-flex items-center rounded-full px-3 py-1.5 text-xs font-bold ${
+                              isRegistration
+                                ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                                : payment?.feeType === "TUITION"
+                                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                  : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                            }`}
+                          >
+                            {getFeeTypeLabel(payment?.feeType)}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-center">
+                          <span className="inline-flex rounded-full bg-blue-100 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                            {payment?.paymentMode || "Espèces"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-4 text-right">
+                          <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                            {formatAmount(payment?.amountPaid)} $
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* PAGINATION */}
+            <div className="flex flex-col gap-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 px-5 py-4 md:flex-row md:items-center md:justify-between">
+              <div className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="font-semibold text-slate-700 dark:text-slate-200">
+                  Page {currentPage} sur {totalPages || 1}
+                </p>
+                <p className="mt-0.5 text-xs">
+                  Affichage de {paginatedPayments.length} paiement(s) sur{" "}
+                  {filteredPayments.length}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() =>
+                    setCurrentPage((previous) =>
+                      Math.max(1, previous - 1)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={16} />
+                  Précédent
+                </button>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                )
+                  .filter(
+                    (page) =>
+                      page === 1 ||
+                      page === totalPages ||
+                      Math.abs(page - currentPage) <= 1
+                  )
+                  .map((page, index, pages) => (
+                    <React.Fragment key={page}>
+                      {index > 0 && pages[index - 1] !== page - 1 && (
+                        <span className="px-1 text-slate-400">...</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(page)}
+                        className={`h-10 min-w-10 rounded-xl px-3 text-sm font-bold transition ${
+                          currentPage === page
+                            ? "bg-sky-900 text-white shadow-md"
+                            : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    </React.Fragment>
+                  ))}
+
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  onClick={() =>
+                    setCurrentPage((previous) =>
+                      Math.min(totalPages, previous + 1)
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 transition hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Suivant
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 };
 
 export default ListCurrentPaid;
-
-/* ================= CARD ================= */
-const Card = ({ title, value }) => (
-  <div className="bg-white dark:bg-gray-900 border dark:border-gray-800 rounded-2xl p-4">
-    <p className="text-gray-500 text-sm">{title}</p>
-    <p className="text-xl font-bold text-gray-800 dark:text-white">{value}</p>
-  </div>
-);
