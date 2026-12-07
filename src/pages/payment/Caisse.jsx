@@ -1,471 +1,936 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 import moment from "moment";
 import {
   AlertCircle,
   Search,
-  User,
   CreditCard,
   ChevronLeft,
   ChevronRight,
+  CalendarDays,
+  Wallet,
+  Users,
+  RefreshCw,
+  Filter,
 } from "lucide-react";
+import { useDispatch, useSelector } from "react-redux";
+
 import PaymentModal from "./PaymentModal";
-import { useDispatch } from "react-redux";
-import { useSelector } from "react-redux";
 import { getAllRegisters } from "../../features/register/registerSlice";
+import { getAllPayment } from "../../features/payment/paymentSlice";
 
-const Caisse = () => {
-  const [search, setSearch] = useState("");
-  const [selectedClass, setSelectedClass] = useState("");
-  const [selectedYear, setSelectedYear] = useState("");
-  const [selectedCycle, setSelectedCycle] = useState("");
-  const [openModal, setOpenModal] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  const { registers, loading, error } = useSelector((state) => state.register);
-  const [currentPage, setCurrentPage] = useState(1);
-  const today = new Date().toLocaleDateString("fr-FR");
+const ITEMS_PER_PAGE = 10;
 
-  const dispatch = useDispatch();
+const formatMoney = (amount) =>
+  `${Number(amount || 0).toLocaleString("fr-FR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} $`;
 
-  const itemsPerPage = 5;
+const getObjectName = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  return value.name || value.year || "";
+};
 
-  const classes = [
-    ...new Set(
-      registers?.map((student) => student?.classroomId?.name).filter(Boolean),
-    ),
-  ];
+const getStudentName = (student) =>
+  [
+    student?.studentId?.nom,
+    student?.studentId?.postnom,
+    student?.studentId?.prenom,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
-  const years = [
-    ...new Set(
-      registers?.map((student) => student?.yearId?.year).filter(Boolean),
-    ),
-  ];
+const getOutstandingAmount = (register) => {
+  if (register?.registrationFeePaid === true) {
+    return Math.max(0, Number(register?.reste || 0));
+  }
 
-  const cycles = [
-    ...new Set(
-      registers?.map((student) => student?.cycleId?.name).filter(Boolean),
-    ),
-  ];
+  return Math.max(0, Number(register?.fraisInscription || 0));
+};
 
-  const filteredStudents = useMemo(() => {
-    return registers.filter((student) => {
-      const searchValue = search.toLowerCase();
+const getPaymentStatus = (register) => {
+  if (register?.registrationFeePaid !== true) {
+    return {
+      label: "Inscription non payée",
+      className: "bg-red-50 text-red-700 border-red-200",
+    };
+  }
 
-      const matchSearch =
-        student?.studentId?.nom?.toLowerCase()?.includes(searchValue) ||
-        student?.studentId?.postnom?.toLowerCase()?.includes(searchValue) ||
-        student?.studentId?.prenom?.toLowerCase()?.includes(searchValue) ||
-        student?.studentId?.matricule?.toLowerCase()?.includes(searchValue);
-
-      const matchClass =
-        !selectedClass || student?.classroomId?.name === selectedClass;
-
-      const matchYear = !selectedYear || student?.yearId?.year === selectedYear;
-
-      const matchCycle =
-        !selectedCycle || student?.cycleId?.name === selectedCycle;
-
-      return matchSearch && matchClass && matchYear && matchCycle;
-    });
-  }, [registers, search, selectedClass, selectedYear, selectedCycle]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, selectedClass, selectedYear, selectedCycle]);
-
-  const totalPages = Math.ceil(filteredStudents.length / itemsPerPage);
-
-  const startIndex = (currentPage - 1) * itemsPerPage;
-
-  const currentStudents = filteredStudents.slice(
-    startIndex,
-    startIndex + itemsPerPage,
-  );
-
-  const waitingCount = registers.length;
-
-  const todayCount = registers.filter(
-    (student) =>
-      moment(student.createdAt).format("YYYY-MM-DD") ===
-      moment().format("YYYY-MM-DD"),
-  ).length;
-
-  const filteredCount = filteredStudents.length;
-
-  const totalAmountExpected = filteredStudents.reduce(
-    (total, student) => total + Number(student?.reste || 0),
-
-    0,
-  );
-
-const getPaymentStatus = (student) => {
-  switch (student?.paidStatus) {
-    case "SOLDÉ":
+  switch (register?.paidStatus) {
+    case "SOLDE":
       return {
         label: "Soldé",
-        className: "bg-green-100 text-green-700 border border-green-200",
+        className: "bg-emerald-50 text-emerald-700 border-emerald-200",
       };
 
     case "PAIEMENT_ENCOURS":
       return {
         label: "Paiement en cours",
-        className: "bg-orange-100 text-orange-700 border border-orange-200",
+        className: "bg-orange-50 text-orange-700 border-orange-200",
       };
 
-    case "Aucun paiement":
+    case "AUCUN_PAIEMENT":
     default:
       return {
-        label: "AUCUN_PAIEMENT",
-        className: "bg-red-100 text-red-700 border border-red-200",
+        label: "Aucun paiement scolaire",
+        className: "bg-red-50 text-red-700 border-red-200",
       };
   }
 };
 
+const Caisse = () => {
+  const dispatch = useDispatch();
+
+  const {
+    registers = [],
+    loading: registersLoading,
+    error: registersError,
+  } = useSelector((state) => state.register);
+
+  const {
+    paymentList = [],
+    loading: paymentsLoading,
+  } = useSelector((state) => state.payment);
+
+  const [search, setSearch] = useState("");
+
+  const [selectedCycle, setSelectedCycle] = useState("");
+  const [selectedSubCycle, setSelectedSubCycle] = useState("");
+  const [selectedSection, setSelectedSection] = useState("");
+  const [selectedOption, setSelectedOption] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const [selectedYear, setSelectedYear] = useState("");
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [openModal, setOpenModal] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+
   useEffect(() => {
     dispatch(getAllRegisters());
+    dispatch(getAllPayment());
   }, [dispatch]);
+
+  // --------------------------------------------------
+  // DONNÉES PÉDAGOGIQUES
+  // --------------------------------------------------
+
+  const pedagogicalData = useMemo(() => {
+    return registers.map((register) => {
+      const group = register?.classGroupId || {};
+
+      return {
+        cycle: getObjectName(group?.cycleId),
+        cycleId: group?.cycleId?._id || "",
+        subCycle: group?.subCycle || "",
+        section: getObjectName(group?.sectionId),
+        sectionId: group?.sectionId?._id || "",
+        option: getObjectName(group?.optionId),
+        optionId: group?.optionId?._id || "",
+        groupName: group?.name || "",
+        groupId: group?._id || "",
+        classroom: getObjectName(group?.classroomId),
+        year: getObjectName(register?.yearId),
+        yearId: register?.yearId?._id || "",
+      };
+    });
+  }, [registers]);
+
+  const uniqueValues = (values) =>
+    [...new Set(values.filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, "fr")
+    );
+
+  const cycles = useMemo(
+    () => uniqueValues(pedagogicalData.map((item) => item.cycle)),
+    [pedagogicalData]
+  );
+
+  const selectedCycleIsSecondary = useMemo(() => {
+    const selected = pedagogicalData.find(
+      (item) => item.cycle === selectedCycle
+    );
+
+    return (
+      selectedCycle.toLowerCase().includes("secondaire") ||
+      selected?.cycleId !== undefined &&
+        registers.some(
+          (register) =>
+            getObjectName(register?.classGroupId?.cycleId) === selectedCycle &&
+            register?.classGroupId?.subCycle
+        )
+    );
+  }, [selectedCycle, pedagogicalData, registers]);
+
+  const subCycles = useMemo(() => {
+    return uniqueValues(
+      pedagogicalData
+        .filter((item) => !selectedCycle || item.cycle === selectedCycle)
+        .map((item) => item.subCycle)
+    );
+  }, [pedagogicalData, selectedCycle]);
+
+  const showHumanitiesFields =
+    selectedCycleIsSecondary &&
+    selectedSubCycle === "HUMANITIES";
+
+  const sections = useMemo(() => {
+    return uniqueValues(
+      pedagogicalData
+        .filter(
+          (item) =>
+            (!selectedCycle || item.cycle === selectedCycle) &&
+            (!selectedSubCycle || item.subCycle === selectedSubCycle)
+        )
+        .map((item) => item.section)
+    );
+  }, [pedagogicalData, selectedCycle, selectedSubCycle]);
+
+  const options = useMemo(() => {
+    return uniqueValues(
+      pedagogicalData
+        .filter(
+          (item) =>
+            (!selectedCycle || item.cycle === selectedCycle) &&
+            (!selectedSubCycle || item.subCycle === selectedSubCycle) &&
+            (!selectedSection || item.section === selectedSection)
+        )
+        .map((item) => item.option)
+    );
+  }, [
+    pedagogicalData,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+  ]);
+
+  const groups = useMemo(() => {
+    return uniqueValues(
+      pedagogicalData
+        .filter(
+          (item) =>
+            (!selectedCycle || item.cycle === selectedCycle) &&
+            (!selectedSubCycle || item.subCycle === selectedSubCycle) &&
+            (!selectedSection || item.section === selectedSection) &&
+            (!selectedOption || item.option === selectedOption)
+        )
+        .map((item) => item.groupName)
+    );
+  }, [
+    pedagogicalData,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+  ]);
+
+  const years = useMemo(
+    () => uniqueValues(pedagogicalData.map((item) => item.year)),
+    [pedagogicalData]
+  );
+
+  // --------------------------------------------------
+  // FILTRAGE DES INSCRIPTIONS
+  // --------------------------------------------------
+
+  const filteredStudents = useMemo(() => {
+    const searchValue = search.trim().toLowerCase();
+
+    return registers.filter((register) => {
+      const group = register?.classGroupId || {};
+      const student = register?.studentId || {};
+
+      const matchesSearch =
+        !searchValue ||
+        [
+          student?.matricule,
+          student?.nom,
+          student?.postnom,
+          student?.prenom,
+        ]
+          .filter(Boolean)
+          .some((value) =>
+            String(value).toLowerCase().includes(searchValue)
+          );
+
+      const matchesCycle =
+        !selectedCycle ||
+        getObjectName(group?.cycleId) === selectedCycle;
+
+      const matchesSubCycle =
+        !selectedSubCycle || group?.subCycle === selectedSubCycle;
+
+      const matchesSection =
+        !selectedSection ||
+        getObjectName(group?.sectionId) === selectedSection;
+
+      const matchesOption =
+        !selectedOption ||
+        getObjectName(group?.optionId) === selectedOption;
+
+      const matchesGroup =
+        !selectedGroup || group?.name === selectedGroup;
+
+      const matchesYear =
+        !selectedYear ||
+        getObjectName(register?.yearId) === selectedYear;
+
+      const hasOutstandingAmount = getOutstandingAmount(register) > 0;
+
+      return (
+        matchesSearch &&
+        matchesCycle &&
+        matchesSubCycle &&
+        matchesSection &&
+        matchesOption &&
+        matchesGroup &&
+        matchesYear &&
+        hasOutstandingAmount
+      );
+    });
+  }, [
+    registers,
+    search,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+    selectedGroup,
+    selectedYear,
+  ]);
+
+  // --------------------------------------------------
+  // FILTRAGE DES PAIEMENTS POUR LES STATISTIQUES
+  // --------------------------------------------------
+
+  const filteredPayments = useMemo(() => {
+    return paymentList.filter((payment) => {
+      const register = payment?.registerId || {};
+      const group = register?.classGroupId || {};
+      const student = register?.studentId || {};
+
+      const searchValue = search.trim().toLowerCase();
+
+      const matchesSearch =
+        !searchValue ||
+        [
+          student?.matricule,
+          student?.nom,
+          student?.postnom,
+          student?.prenom,
+        ]
+          .filter(Boolean)
+          .some((value) =>
+            String(value).toLowerCase().includes(searchValue)
+          );
+
+      const matchesCycle =
+        !selectedCycle ||
+        getObjectName(group?.cycleId) === selectedCycle;
+
+      const matchesSubCycle =
+        !selectedSubCycle || group?.subCycle === selectedSubCycle;
+
+      const matchesSection =
+        !selectedSection ||
+        getObjectName(group?.sectionId) === selectedSection;
+
+      const matchesOption =
+        !selectedOption ||
+        getObjectName(group?.optionId) === selectedOption;
+
+      const matchesGroup =
+        !selectedGroup || group?.name === selectedGroup;
+
+      const matchesYear =
+        !selectedYear ||
+        getObjectName(payment?.yearId) === selectedYear ||
+        getObjectName(register?.yearId) === selectedYear;
+
+      return (
+        matchesSearch &&
+        matchesCycle &&
+        matchesSubCycle &&
+        matchesSection &&
+        matchesOption &&
+        matchesGroup &&
+        matchesYear
+      );
+    });
+  }, [
+    paymentList,
+    search,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+    selectedGroup,
+    selectedYear,
+  ]);
+
+  // --------------------------------------------------
+  // STATISTIQUES
+  // --------------------------------------------------
+
+  const todayPayments = useMemo(() => {
+    return filteredPayments.filter(
+      (payment) =>
+        payment?.date &&
+        moment(payment.date).isSame(moment(), "day")
+    );
+  }, [filteredPayments]);
+
+  const monthPayments = useMemo(() => {
+    return filteredPayments.filter(
+      (payment) =>
+        payment?.date &&
+        moment(payment.date).isSame(moment(), "month")
+    );
+  }, [filteredPayments]);
+
+  const todayAmount = todayPayments.reduce(
+    (total, payment) => total + Number(payment?.amountPaid || 0),
+    0
+  );
+
+  const monthAmount = monthPayments.reduce(
+    (total, payment) => total + Number(payment?.amountPaid || 0),
+    0
+  );
+
+  const totalAmountExpected = filteredStudents.reduce(
+    (total, student) => total + getOutstandingAmount(student),
+    0
+  );
+
+  const waitingCount = filteredStudents.length;
+
+  // --------------------------------------------------
+  // PAGINATION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    search,
+    selectedCycle,
+    selectedSubCycle,
+    selectedSection,
+    selectedOption,
+    selectedGroup,
+    selectedYear,
+  ]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredStudents.length / ITEMS_PER_PAGE)
+  );
+
+  const currentStudents = filteredStudents.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  // --------------------------------------------------
+  // CHANGEMENT DES FILTRES DÉPENDANTS
+  // --------------------------------------------------
+
+  const handleCycleChange = (value) => {
+    setSelectedCycle(value);
+    setSelectedSubCycle("");
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedGroup("");
+  };
+
+  const handleSubCycleChange = (value) => {
+    setSelectedSubCycle(value);
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedGroup("");
+  };
+
+  const handleSectionChange = (value) => {
+    setSelectedSection(value);
+    setSelectedOption("");
+    setSelectedGroup("");
+  };
+
+  const handleOptionChange = (value) => {
+    setSelectedOption(value);
+    setSelectedGroup("");
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setSelectedCycle("");
+    setSelectedSubCycle("");
+    setSelectedSection("");
+    setSelectedOption("");
+    setSelectedGroup("");
+    setSelectedYear("");
+  };
+
+  const openPaymentModal = (student) => {
+    setSelectedStudent(student);
+    setOpenModal(true);
+  };
+
+  const closePaymentModal = () => {
+    setOpenModal(false);
+    setSelectedStudent(null);
+
+    // Actualiser les données après fermeture du modal.
+    dispatch(getAllRegisters());
+    dispatch(getAllPayment());
+  };
+
+  // --------------------------------------------------
+  // AFFICHAGE
+  // --------------------------------------------------
+
   return (
-    <div className="p-6 bg-gray-100 min-h-screen">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+
       <PaymentModal
         open={openModal}
         student={selectedStudent}
-        onClose={() => setOpenModal(false)}
+        onClose={closePaymentModal}
       />
+
       {/* HEADER */}
 
-      <div className="bg-white rounded-3xl shadow-sm p-6 mb-6">
-        <div className="flex flex-col lg:flex-row justify-between items-center gap-5">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800">
-              Frais scolaire non payés
-            </h1>
-
-            <p className="text-gray-500 mt-2">
-              Gestion des élèves enregistrés mais non encore passés à la caisse.
-            </p>
-          </div>
-
-          <div className="flex gap-3">
-            <div
-              className="
-          bg-red-100
-          text-red-700
-          px-5
-          py-3
-          rounded-2xl
-          font-bold
-          text-lg
-        "
-            >
-              {waitingCount} En attente
+      <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:flex-row md:items-center">
+        <div>
+          <div className="mb-2 flex items-center gap-2">
+            <div className="rounded-xl bg-sky-100 p-2 text-sky-700">
+              <Wallet size={22} />
             </div>
 
-            <div
-              className="
-          bg-sky-100
-          text-sky-700
-          px-5
-          py-3
-          rounded-2xl
-          font-bold
-          text-lg
-        "
-            >
-              {todayCount} Aujourd'hui
-            </div>
+            <span className="text-sm font-semibold uppercase tracking-wider text-sky-700">
+              Gestion financière
+            </span>
           </div>
+
+          <h1 className="text-2xl font-bold text-slate-900 md:text-3xl">
+            Caisse scolaire
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-500">
+            Suivi des frais d'inscription et des frais scolaires à encaisser.
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            dispatch(getAllRegisters());
+            dispatch(getAllPayment());
+          }}
+          disabled={registersLoading || paymentsLoading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw
+            size={17}
+            className={
+              registersLoading || paymentsLoading ? "animate-spin" : ""
+            }
+          />
+          Actualiser
+        </button>
       </div>
 
-      {/* STATS */}
+      {/* STATISTIQUES */}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        {/* En attente */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
-        <div
-          className="
-            bg-gradient-to-r
-            from-red-500
-            to-red-600
-            rounded-3xl
-            p-6
-            text-white
-            shadow-lg
-          "
-        >
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-red-100 text-sm">En attente de paiement</p>
-
-              <h2 className="text-4xl font-bold mt-2">{waitingCount}</h2>
-            </div>
-
-            <AlertCircle size={50} />
-          </div>
-        </div>
-
-        {/* Aujourd'hui */}
-
-        <div
-          className="
-            bg-gradient-to-r
-            from-sky-600
-            to-blue-700
-            rounded-3xl
-            p-6
-            text-white
-            shadow-lg
-          "
-        >
-          <div className="flex justify-between items-center">
-            <div>
-              <p className="text-blue-100 text-sm">Paiement aujourd'hui</p>
-
-              <h2 className="text-4xl font-bold mt-2">{todayCount}</h2>
-            </div>
-
-            <User size={50} />
-          </div>
-        </div>
-
-        {/* Résultat filtre */}
-
-        <div className="bg-white rounded-3xl p-5 shadow-sm">
+        <div className="rounded-2xl border border-red-100 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-gray-500 text-sm">Montant à encaisser</p>
-
-              <h2 className="text-3xl font-bold text-emerald-600 mt-2">
-                {totalAmountExpected.toLocaleString("fr-FR")} $
+              <p className="text-sm font-medium text-slate-500">
+                En attente de paiement
+              </p>
+              <h2 className="mt-2 text-3xl font-bold text-red-600">
+                {waitingCount}
               </h2>
-
-              <p className="text-xs text-gray-400 mt-1">
-                Frais d'inscription en attente
+              <p className="mt-1 text-xs text-slate-400">
+                Inscriptions avec un montant restant
               </p>
             </div>
 
-            <div className="w-14 h-14 rounded-2xl bg-emerald-100 flex items-center justify-center">
-              <CreditCard size={30} className="text-emerald-600" />
+            <div className="rounded-xl bg-red-50 p-3 text-red-600">
+              <AlertCircle size={26} />
             </div>
           </div>
         </div>
+
+        <div className="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-500">
+                Paiement aujourd'hui
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-sky-700">
+                {formatMoney(todayAmount)}
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                {todayPayments.length} transaction(s)
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-sky-50 p-3 text-sky-700">
+              <CreditCard size={26} />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-500">
+                Paiement au cours du mois
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-violet-700">
+                {formatMoney(monthAmount)}
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                {monthPayments.length} transaction(s)
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-violet-50 p-3 text-violet-700">
+              <CalendarDays size={26} />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-500">
+                Montant à encaisser
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-emerald-700">
+                {formatMoney(totalAmountExpected)}
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Solde restant de la sélection
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+              <Wallet size={26} />
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      {/* TABLE */}
+      {/* TABLEAU ET FILTRES */}
 
-      <div className="bg-white rounded-3xl shadow-sm overflow-hidden">
-        {/* FILTRES */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        <div className="p-5 border-b">
-          <div className="grid md:grid-cols-4 gap-4">
-            {/* Recherche */}
+        <div className="border-b border-slate-200 p-5">
 
+          <div className="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Élèves en attente de paiement
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {filteredStudents.length} résultat(s) correspondant aux filtres
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <Filter size={16} />
+              Réinitialiser les filtres
+            </button>
+          </div>
+
+          {/* RECHERCHE */}
+
+          <div className="mb-4">
             <div className="relative">
               <Search
                 size={18}
-                className="absolute left-3 top-3.5 text-gray-400"
+                className="absolute left-3 top-3.5 text-slate-400"
               />
 
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Rechercher un élève..."
-                className="
-                  w-full
-                  pl-10
-                  pr-4
-                  py-3
-                  border
-                  rounded-xl
-                  focus:outline-none
-                  focus:ring-2
-                  focus:ring-sky-500
-                "
+                placeholder="Rechercher par matricule, nom, postnom ou prénom..."
+                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
               />
             </div>
-            {/* cycle */}
+          </div>
+
+          {/* FILTRES PÉDAGOGIQUES */}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+
             <select
               value={selectedCycle}
-              onChange={(e) => setSelectedCycle(e.target.value)}
-              className="border rounded-xl px-4 py-3"
+              onChange={(e) => handleCycleChange(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
             >
               <option value="">Tous les cycles</option>
-
               {cycles.map((cycle) => (
                 <option key={cycle} value={cycle}>
                   {cycle}
                 </option>
               ))}
             </select>
-            {/* Classe */}
+
+            {selectedCycleIsSecondary && (
+              <select
+                value={selectedSubCycle}
+                onChange={(e) => handleSubCycleChange(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
+              >
+                <option value="">Tous les sous-cycles</option>
+                {subCycles.map((subCycle) => (
+                  <option key={subCycle} value={subCycle}>
+                    {subCycle === "ORIENTATION"
+                      ? "Orientation"
+                      : subCycle === "HUMANITIES"
+                        ? "Humanités"
+                        : subCycle}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {showHumanitiesFields && (
+              <>
+                <select
+                  value={selectedSection}
+                  onChange={(e) => handleSectionChange(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
+                >
+                  <option value="">Toutes les sections</option>
+                  {sections.map((section) => (
+                    <option key={section} value={section}>
+                      {section}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedOption}
+                  onChange={(e) => handleOptionChange(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
+                  disabled={!selectedSection}
+                >
+                  <option value="">Toutes les options</option>
+                  {options.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
 
             <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="
-                border
-                rounded-xl
-                px-4
-                py-3
-              "
+              value={selectedGroup}
+              onChange={(e) => setSelectedGroup(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
             >
-              <option value="">Toutes les classes</option>
-
-              {classes.map((classe) => (
-                <option key={classe} value={classe}>
-                  {classe}
+              <option value="">Tous les groupes pédagogiques</option>
+              {groups.map((group) => (
+                <option key={group} value={group}>
+                  {group}
                 </option>
               ))}
             </select>
 
-            {/* Année */}
-
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="
-                border
-                rounded-xl
-                px-4
-                py-3
-              "
+              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-sky-500"
             >
-              <option value="">Toutes les années</option>
-
+              <option value="">Toutes les années scolaires</option>
               {years.map((year) => (
                 <option key={year} value={year}>
                   {year}
                 </option>
               ))}
             </select>
+
           </div>
         </div>
+
+        {/* ERREUR */}
+
+        {registersError && (
+          <div className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {registersError}
+          </div>
+        )}
 
         {/* TABLEAU */}
 
         <div className="overflow-x-auto">
-          <table className="w-full">
+
+          <table className="w-full min-w-[1000px]">
+
             <thead>
-              <tr className="bg-gray-50">
-                <th className="text-left p-4">Matricule</th>
-
-                <th className="text-left p-4">Élève</th>
-
-                <th className="text-left p-4">Classe</th>
-
-                <th className="text-left p-4">Cycle</th>
-
-                <th className="text-left p-4">Année</th>
-
-                <th className="text-left p-4">Date inscription</th>
-
-                <th className="text-center p-4">Statut de Paiement</th>
-
-                <th className="text-center p-4">Action</th>
+              <tr className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-5 py-4">Matricule</th>
+                <th className="px-5 py-4">Élève</th>
+                <th className="px-5 py-4">Groupe pédagogique</th>
+                <th className="px-5 py-4">Cycle</th>
+                <th className="px-5 py-4">Année scolaire</th>
+                <th className="px-5 py-4">Montant restant</th>
+                <th className="px-5 py-4">Statut</th>
+                <th className="px-5 py-4 text-center">Action</th>
               </tr>
             </thead>
 
-            <tbody>
-              {currentStudents.map((student) => (
-                <tr key={student.id} className="border-t hover:bg-gray-50">
-                  <td className="p-4">{student?.studentId?.matricule}</td>
+            <tbody className="divide-y divide-slate-100">
 
-                  <td className="p-4">
-                    <div>
-                      <p className="font-semibold">{student?.studentId?.nom}</p>
-                      <p className="font-semibold">
-                        {student?.studentId?.postnom}
+              {registersLoading ? (
+                <tr>
+                  <td colSpan="8" className="px-5 py-12 text-center text-slate-500">
+                    Chargement des inscriptions...
+                  </td>
+                </tr>
+              ) : currentStudents.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                      <Users size={32} />
+                      <p className="font-medium text-slate-600">
+                        Aucun élève en attente de paiement
                       </p>
-
-                      <p className="text-sm text-gray-500">
-                        {student?.studentId?.prenom}
+                      <p className="text-sm">
+                        Modifiez vos filtres ou réinitialisez la recherche.
                       </p>
                     </div>
                   </td>
+                </tr>
+              ) : (
+                currentStudents.map((student) => {
+                  const status = getPaymentStatus(student);
+                  const group = student?.classGroupId || {};
 
-                  <td className="p-4">{student?.classroomId?.name}</td>
+                  return (
+                    <tr
+                      key={student?._id}
+                      className="transition hover:bg-slate-50"
+                    >
+                      <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-slate-700">
+                        {student?.studentId?.matricule || "—"}
+                      </td>
 
-                  <td className="p-4">{student?.cycleId?.name}</td>
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-slate-800">
+                          {getStudentName(student) || "Nom indisponible"}
+                        </p>
+                      </td>
 
-                  <td className="p-4">{student?.yearId?.year}</td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        <p className="font-medium text-slate-700">
+                          {group?.name || "—"}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {getObjectName(group?.classroomId)}
+                        </p>
+                      </td>
 
-                  <td className="p-4">
-                    {moment(student?.createdAt).format("DD/MM/YYYY HH:mm")}
-                  </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {getObjectName(group?.cycleId) || "—"}
+                      </td>
 
-                  <td className="text-center p-4">
-                    {(() => {
-                      const status = getPaymentStatus(student);
+                      <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                        {getObjectName(student?.yearId) || "—"}
+                      </td>
 
-                      return (
+                      <td className="whitespace-nowrap px-5 py-4 text-sm font-bold text-red-600">
+                        {formatMoney(getOutstandingAmount(student))}
+                      </td>
+
+                      <td className="px-5 py-4">
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold ${status.className}`}
+                          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${status.className}`}
                         >
                           {status.label}
                         </span>
-                      );
-                    })()}
-                  </td>
+                      </td>
 
-                  <td className="text-center p-4">
-                    <button
-                      onClick={() => {
-                        setSelectedStudent(student);
-                        setOpenModal(true);
-                      }}
-                      className="
-                        px-4
-                        py-2
-                        rounded-xl
-                        bg-sky-900
-                        hover:bg-sky-800
-                        text-white
-                    "
-                    >
-                      Encaisser
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                      <td className="px-5 py-4 text-center">
+                        <button
+                          type="button"
+                          onClick={() => openPaymentModal(student)}
+                          className="rounded-lg bg-sky-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-900"
+                        >
+                          Encaisser
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+
             </tbody>
           </table>
         </div>
 
         {/* PAGINATION */}
 
-        <div className="flex items-center justify-between p-5 border-t">
-          <p className="text-sm text-gray-500">
-            Page {currentPage} sur {totalPages}
+        <div className="flex flex-col justify-between gap-3 border-t border-slate-200 px-5 py-4 sm:flex-row sm:items-center">
+
+          <p className="text-sm text-slate-500">
+            Affichage de{" "}
+            {filteredStudents.length === 0
+              ? 0
+              : (currentPage - 1) * ITEMS_PER_PAGE + 1}
+            {" "}à{" "}
+            {Math.min(
+              currentPage * ITEMS_PER_PAGE,
+              filteredStudents.length
+            )}
+            {" "}sur {filteredStudents.length} élèves
           </p>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+
             <button
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-              className="
-                px-3 py-2
-                border
-                rounded-lg
-                disabled:opacity-50
-              "
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft size={18} />
             </button>
 
+            <span className="px-3 text-sm font-medium text-slate-600">
+              Page {currentPage} / {totalPages}
+            </span>
+
             <button
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-              className="
-                px-3 py-2
-                border
-                rounded-lg
-                disabled:opacity-50
-              "
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() =>
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
+              }
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight size={18} />
             </button>
+
           </div>
         </div>
+
       </div>
     </div>
   );
