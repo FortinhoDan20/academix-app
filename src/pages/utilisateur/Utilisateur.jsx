@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Eye,
@@ -92,11 +91,7 @@ const getUserRole = (user) => {
     return role.toLowerCase();
   }
 
-  return (
-    role?.code?.toLowerCase() ||
-    role?.name?.toLowerCase() ||
-    ""
-  );
+  return role?.code?.toLowerCase() || role?.name?.toLowerCase() || "";
 };
 
 const getUserStatus = (user) => {
@@ -169,9 +164,7 @@ const Modal = ({
             </h2>
 
             {subtitle && (
-              <p className="mt-1 text-sm text-gray-500">
-                {subtitle}
-              </p>
+              <p className="mt-1 text-sm text-gray-500">{subtitle}</p>
             )}
           </div>
 
@@ -195,13 +188,7 @@ const Modal = ({
 // CARTE STATISTIQUE
 // ==================================================
 
-const StatCard = ({
-  title,
-  value,
-  icon: Icon,
-  color,
-  description,
-}) => {
+const StatCard = ({ title, value, icon: Icon, color, description }) => {
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md dark:border-gray-700 dark:bg-gray-800">
       <div className="flex items-center justify-between">
@@ -214,9 +201,7 @@ const StatCard = ({
             {value}
           </h3>
 
-          <p className="mt-1 text-xs text-gray-400">
-            {description}
-          </p>
+          <p className="mt-1 text-xs text-gray-400">{description}</p>
         </div>
 
         <div className={`rounded-xl p-3 ${color}`}>
@@ -262,8 +247,7 @@ const Field = ({ label, icon: Icon, ...props }) => {
 // ==================================================
 
 const StatusBadge = ({ status }) => {
-  const config =
-    STATUS_CONFIG[status] || STATUS_CONFIG.DISABLED;
+  const config = STATUS_CONFIG[status] || STATUS_CONFIG.DISABLED;
 
   const Icon = config.icon;
 
@@ -285,9 +269,7 @@ const Utilisateur = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const { users = [], loading } = useSelector(
-    (state) => state.user
-  );
+  const { users = [], loading } = useSelector((state) => state.user);
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -307,6 +289,7 @@ const Utilisateur = () => {
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
   const [actionError, setActionError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   // Formulaire d'ajout
   const [formData, setFormData] = useState({
@@ -338,34 +321,24 @@ const Utilisateur = () => {
 
     if (query) {
       result = result.filter((user) =>
-        [
-          user.name,
-          user.email,
-          user.nomUtilisateur,
-        ].some((value) =>
-          value?.toLowerCase().includes(query)
-        )
+        [user.name, user.email, user.nomUtilisateur].some((value) =>
+          value?.toLowerCase().includes(query),
+        ),
       );
     }
 
     if (roleFilter) {
-      result = result.filter(
-        (user) => getUserRole(user) === roleFilter
-      );
+      result = result.filter((user) => getUserRole(user) === roleFilter);
     }
 
     if (statusFilter) {
-      result = result.filter(
-        (user) => getUserStatus(user) === statusFilter
-      );
+      result = result.filter((user) => getUserStatus(user) === statusFilter);
     }
 
     return result;
   }, [users, search, roleFilter, statusFilter]);
 
-  const hasFilters = Boolean(
-    search || roleFilter || statusFilter
-  );
+  const hasFilters = Boolean(search || roleFilter || statusFilter);
 
   const resetFilters = () => {
     setSearch("");
@@ -381,20 +354,16 @@ const Utilisateur = () => {
     () => ({
       total: users.length,
 
-      active: users.filter(
-        (user) => getUserStatus(user) === "ACTIVE"
-      ).length,
+      active: users.filter((user) => getUserStatus(user) === "ACTIVE").length,
 
       pending: users.filter(
-        (user) =>
-          getUserStatus(user) === "PENDING_ACTIVATION"
+        (user) => getUserStatus(user) === "PENDING_ACTIVATION",
       ).length,
 
-      blocked: users.filter(
-        (user) => getUserStatus(user) === "DISABLED"
-      ).length,
+      blocked: users.filter((user) => getUserStatus(user) === "DISABLED")
+        .length,
     }),
-    [users]
+    [users],
   );
 
   // ==================================================
@@ -410,6 +379,7 @@ const Utilisateur = () => {
     });
 
     setActionError("");
+    setSuccessMessage("");
     setShowAddModal(true);
   };
 
@@ -421,6 +391,7 @@ const Utilisateur = () => {
     event.preventDefault();
 
     setActionError("");
+    setSuccessMessage("");
 
     if (
       !formData.name.trim() ||
@@ -434,18 +405,22 @@ const Utilisateur = () => {
     try {
       setSubmitting(true);
 
-      await dispatch(
+      const result = await dispatch(
         createUser({
           name: formData.name.trim(),
           email: formData.email.trim().toLowerCase(),
-          nomUtilisateur: formData.nomUtilisateur
-            .trim()
-            .toLowerCase(),
+          nomUtilisateur: formData.nomUtilisateur.trim().toLowerCase(),
           role: formData.role.toUpperCase(),
-        })
+        }),
       ).unwrap();
 
       setShowAddModal(false);
+
+      setSuccessMessage(
+        result.activation?.sent
+          ? "Utilisateur créé avec succès. Le lien d'activation a été envoyé par e-mail."
+          : "Utilisateur créé avec succès, mais l'envoi du lien d'activation a échoué.",
+      );
 
       dispatch(schoolAllUsers());
     } catch (error) {
@@ -490,7 +465,7 @@ const Utilisateur = () => {
           data: {
             name: editName.trim(),
           },
-        })
+        }),
       ).unwrap();
 
       setShowEditModal(false);
@@ -514,7 +489,7 @@ const Utilisateur = () => {
     // Un compte en attente ne peut pas être bloqué.
     if (status === "PENDING_ACTIVATION") {
       setActionError(
-        "Ce compte est en attente d'activation. L'utilisateur doit d'abord activer son compte à partir du lien reçu par e-mail."
+        "Ce compte est en attente d'activation. L'utilisateur doit d'abord activer son compte à partir du lien reçu par e-mail.",
       );
       return;
     }
@@ -592,10 +567,7 @@ const Utilisateur = () => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="text-center">
-          <Loader2
-            size={42}
-            className="mx-auto animate-spin text-blue-600"
-          />
+          <Loader2 size={42} className="mx-auto animate-spin text-blue-600" />
 
           <p className="mt-4 text-sm text-gray-500">
             Chargement des utilisateurs...
@@ -611,7 +583,6 @@ const Utilisateur = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 dark:bg-gray-900 md:p-6">
-
       {/* EN-TÊTE */}
       <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-center">
         <div>
@@ -627,7 +598,8 @@ const Utilisateur = () => {
           </h1>
 
           <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            Gérez les comptes, les rôles et les accès des utilisateurs de votre établissement.
+            Gérez les comptes, les rôles et les accès des utilisateurs de votre
+            établissement.
           </p>
         </div>
 
@@ -638,10 +610,7 @@ const Utilisateur = () => {
             disabled={loading}
             className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-600 shadow-sm transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
           >
-            <RefreshCw
-              size={17}
-              className={loading ? "animate-spin" : ""}
-            />
+            <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
             Actualiser
           </button>
 
@@ -657,29 +626,40 @@ const Utilisateur = () => {
       </div>
 
       {/* MESSAGE D'ERREUR */}
+      {successMessage && (
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+          <CheckCircle2 size={20} className="shrink-0" />
+          <span>{successMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSuccessMessage("")}
+            className="ml-auto"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
       <AnimatePresence>
-        {actionError &&
-          !showAddModal &&
-          !showEditModal && (
-            <motion.div
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        {actionError && !showAddModal && !showEditModal && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            <AlertCircle size={20} className="shrink-0" />
+
+            <span>{actionError}</span>
+
+            <button
+              type="button"
+              onClick={() => setActionError("")}
+              className="ml-auto"
             >
-              <AlertCircle size={20} className="shrink-0" />
-
-              <span>{actionError}</span>
-
-              <button
-                type="button"
-                onClick={() => setActionError("")}
-                className="ml-auto"
-              >
-                <X size={18} />
-              </button>
-            </motion.div>
-          )}
+              <X size={18} />
+            </button>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* STATISTIQUES */}
@@ -750,9 +730,7 @@ const Utilisateur = () => {
               type="text"
               placeholder="Nom, e-mail ou identifiant..."
               value={search}
-              onChange={(event) =>
-                setSearch(event.target.value)
-              }
+              onChange={(event) => setSearch(event.target.value)}
               className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
             />
 
@@ -770,9 +748,7 @@ const Utilisateur = () => {
           <div className="relative">
             <select
               value={roleFilter}
-              onChange={(event) =>
-                setRoleFilter(event.target.value)
-              }
+              onChange={(event) => setRoleFilter(event.target.value)}
               className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
             >
               <option value="">Tous les rôles</option>
@@ -790,9 +766,7 @@ const Utilisateur = () => {
           <div className="relative">
             <select
               value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value)
-              }
+              onChange={(event) => setStatusFilter(event.target.value)}
               className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
             >
               <option value="">Tous les statuts</option>
@@ -894,8 +868,7 @@ const Utilisateur = () => {
                   const role = getUserRole(user);
                   const status = getUserStatus(user);
 
-                  const isPending =
-                    status === "PENDING_ACTIVATION";
+                  const isPending = status === "PENDING_ACTIVATION";
 
                   const isActive = status === "ACTIVE";
 
@@ -954,13 +927,10 @@ const Utilisateur = () => {
                       {/* ACTIONS */}
                       <td className="px-5 py-4">
                         <div className="flex items-center justify-center gap-2">
-
                           {/* VOIR */}
                           <button
                             type="button"
-                            onClick={() =>
-                              navigate(`/users/view/${userId}`)
-                            }
+                            onClick={() => navigate(`/users/view/${userId}`)}
                             className="rounded-lg border border-gray-200 p-2 text-gray-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 dark:border-gray-600"
                             title="Voir les détails"
                           >
@@ -981,9 +951,7 @@ const Utilisateur = () => {
                           <button
                             type="button"
                             disabled={isPending || isToggling}
-                            onClick={() =>
-                              openToggleConfirmation(user)
-                            }
+                            onClick={() => openToggleConfirmation(user)}
                             className={`rounded-lg border p-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${
                               isActive
                                 ? "border-red-100 text-red-600 hover:bg-red-50"
@@ -993,15 +961,12 @@ const Utilisateur = () => {
                               isPending
                                 ? "Activation par e-mail obligatoire"
                                 : isActive
-                                ? "Bloquer cet utilisateur"
-                                : "Débloquer cet utilisateur"
+                                  ? "Bloquer cet utilisateur"
+                                  : "Débloquer cet utilisateur"
                             }
                           >
                             {isToggling ? (
-                              <Loader2
-                                size={17}
-                                className="animate-spin"
-                              />
+                              <Loader2 size={17} className="animate-spin" />
                             ) : isActive ? (
                               <LockKeyhole size={17} />
                             ) : (
@@ -1030,16 +995,10 @@ const Utilisateur = () => {
             subtitle="Créer un compte pour un membre de votre établissement."
             onClose={closeAddModal}
           >
-            <form
-              onSubmit={handleCreateUser}
-              className="space-y-4"
-            >
+            <form onSubmit={handleCreateUser} className="space-y-4">
               {actionError && (
                 <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <AlertCircle
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+                  <AlertCircle size={18} className="mt-0.5 shrink-0" />
                   {actionError}
                 </div>
               )}
@@ -1115,7 +1074,9 @@ const Utilisateur = () => {
                 <Mail size={20} className="shrink-0" />
 
                 <p>
-                  Un lien d'activation sera envoyé à l'adresse e-mail renseignée. Le compte restera en attente jusqu'à son activation.
+                  Un lien d'activation sera envoyé à l'adresse e-mail
+                  renseignée. Le compte restera en attente jusqu'à son
+                  activation.
                 </p>
               </div>
 
@@ -1134,13 +1095,7 @@ const Utilisateur = () => {
                   disabled={submitting}
                   className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {submitting && (
-                    <Loader2
-                      size={17}
-                      className="animate-spin"
-                    />
-                  )}
-
+                  {submitting && <Loader2 size={17} className="animate-spin" />}
                   Créer le compte
                 </button>
               </div>
@@ -1160,16 +1115,10 @@ const Utilisateur = () => {
             subtitle="Mettre à jour les informations autorisées."
             onClose={closeEditModal}
           >
-            <form
-              onSubmit={handleUpdateUser}
-              className="space-y-4"
-            >
+            <form onSubmit={handleUpdateUser} className="space-y-4">
               {actionError && (
                 <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  <AlertCircle
-                    size={18}
-                    className="mt-0.5 shrink-0"
-                  />
+                  <AlertCircle size={18} className="mt-0.5 shrink-0" />
                   {actionError}
                 </div>
               )}
@@ -1180,14 +1129,13 @@ const Utilisateur = () => {
                 type="text"
                 required
                 value={editName}
-                onChange={(event) =>
-                  setEditName(event.target.value)
-                }
+                onChange={(event) => setEditName(event.target.value)}
                 placeholder="Nom complet"
               />
 
               <div className="rounded-xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                Le backend actuel autorise uniquement la modification du nom pour cette opération.
+                Le backend actuel autorise uniquement la modification du nom
+                pour cette opération.
               </div>
 
               <div className="flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-700">
@@ -1205,13 +1153,7 @@ const Utilisateur = () => {
                   disabled={submitting}
                   className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {submitting && (
-                    <Loader2
-                      size={17}
-                      className="animate-spin"
-                    />
-                  )}
-
+                  {submitting && <Loader2 size={17} className="animate-spin" />}
                   Enregistrer
                 </button>
               </div>
@@ -1262,9 +1204,7 @@ const Utilisateur = () => {
               </p>
 
               <div className="mt-4">
-                <StatusBadge
-                  status={getUserStatus(userToToggle)}
-                />
+                <StatusBadge status={getUserStatus(userToToggle)} />
               </div>
             </div>
 
@@ -1288,12 +1228,7 @@ const Utilisateur = () => {
                     : "bg-emerald-600 hover:bg-emerald-700"
                 }`}
               >
-                {togglingId && (
-                  <Loader2
-                    size={17}
-                    className="animate-spin"
-                  />
-                )}
+                {togglingId && <Loader2 size={17} className="animate-spin" />}
 
                 {getUserStatus(userToToggle) === "ACTIVE"
                   ? "Confirmer le blocage"

@@ -184,39 +184,43 @@ export const addNewFees = (data) => API.post("/api/fees/add", data);
 export const getAllFees = () => API.get("/api/fees/all");
 
 
+
 /* ================================================= */
-/* USER API */
+/* SCHOOL USERS API */
+/* ADMIN */
 /* ================================================= */
 
-// Création d'un utilisateur scolaire par ADMIN
+// Création d'un utilisateur scolaire
 export const addUser = (data) =>
-  API.post("/api/user/add-user", data);
+  API.post("/api/school-users", data);
 
-// Provisionnement initial d'un ADMIN ou PROMOTER
-// par SUPER_ADMIN
-export const provisionSchoolUser = (data) =>
-  API.post("/api/user/provision-school-user", data);
-
-// Tous les utilisateurs de la plateforme
-export const getAllUsers = () =>
-  API.get("/api/user/all-users");
-
-// Utilisateurs de l'établissement connecté
-export const getSchoolUsers = () =>
-  API.get("/api/user/school-users");
+// Liste des utilisateurs de l'établissement
+export const getSchoolUsers = (params = {}) =>
+  API.get("/api/school-users", { params });
 
 // Détails d'un utilisateur
 export const getUser = (id) =>
-  API.get(`/api/user/${id}`);
+  API.get(`/api/school-users/${id}`);
 
-// Modification du nom d'un utilisateur
+// Modification d'un utilisateur
 export const updateUser = (id, data) =>
-  API.patch(`/api/user/user/update/${id}`, data);
+  API.patch(`/api/school-users/${id}`, data);
 
-// Activation ou désactivation d'un utilisateur
-export const toggleUserStatus = (id) =>
-  API.patch(`/api/user/toggle/${id}`);
+// Désactivation d'un utilisateur
+export const disableUser = (id, data = {}) =>
+  API.patch(`/api/school-users/${id}/disable`, data);
 
+// Réactivation d'un utilisateur
+export const enableUser = (id) =>
+  API.patch(`/api/school-users/${id}/enable`);
+
+// Renvoi du lien d'activation
+export const resendUserActivation = (id) =>
+  API.post(`/api/school-users/${id}/resend-activation`);
+
+// Historique d'un utilisateur
+export const getUserHistory = (id, params = {}) =>
+  API.get(`/api/school-users/${id}/history`, { params });
 
 /* ================================================= */
 /* STUDENT */
@@ -351,5 +355,7 @@ export const uploadFileToCloudinary = (file, category, onProgress) => {
     },
   });
 };
+
+
 
 export default API;

@@ -11,6 +11,7 @@ import MainLayout from "./layout.js/MainLayout";
 
 /* ================= AUTH ================= */
 import Login from "./pages/auth/Login";
+import ActivateAccount from "./pages/auth/ActivateAccount";
 
 /* ================= DASHBOARDS ================= */
 import Dashboard from "./pages/Dashoard1";
@@ -115,7 +116,6 @@ function App() {
       <ToastContainer />
 
       <Routes>
-
         {/* ================= LOGIN ================= */}
         <Route path="/login" element={<Login />} />
 
@@ -128,15 +128,10 @@ function App() {
             </ProtectedRoute>
           }
         >
-
           {/* ================= DASHBOARD ================= */}
           <Route
             index
-            element={
-              role === "ADMIN"
-                ? <AdminDashboard />
-                : <Dashboard />
-            }
+            element={role === "ADMIN" ? <AdminDashboard /> : <Dashboard />}
           />
 
           {/* ================= USERS ================= */}
@@ -190,22 +185,20 @@ function App() {
 
           {/* ================= STATISTIQUES ================= */}
           <Route path="/statistique-global" element={<StatistiqueGlobal />} />
-          <Route path="/statistique-academix" element={<StatistiqueEntreprise />} />
-
+          <Route
+            path="/statistique-academix"
+            element={<StatistiqueEntreprise />}
+          />
         </Route>
 
         {/* ================= PUBLIC RECEIPT VERIFICATION ================= */}
-        <Route
-          path="/verify-receipt/:id"
-          element={<VerifyReceipt />}
-        />
+        <Route path="/verify-receipt/:id" element={<VerifyReceipt />} />
+
+        {/* ================= ACCOUNT ACTIVATION ================= */}
+        <Route path="/activate-account" element={<ActivateAccount />} />
 
         {/* ================= REDIRECT ================= */}
-        <Route
-          path="*"
-          element={<Navigate to="/login" replace />}
-        />
-
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </>
   );

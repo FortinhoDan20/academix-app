@@ -30,7 +30,14 @@ const getResponseData = (response) => response.data?.data;
 
 const getUsersFromResponse = (response) => {
   const data = getResponseData(response);
-  return Array.isArray(data) ? data.map(normalizeUser) : [];
+
+  const users = Array.isArray(data)
+    ? data
+    : data?.users;
+
+  return Array.isArray(users)
+    ? users.map(normalizeUser)
+    : [];
 };
 
 const getUserFromResponse = (response) => {
@@ -62,7 +69,12 @@ export const createUser = createAsyncThunk(
   async (userData, { rejectWithValue }) => {
     try {
       const response = await api.addUser(userData);
-      return getUserFromResponse(response);
+      const data = getResponseData(response);
+
+      return {
+        user: normalizeUser(data?.user),
+        activation: data?.activation ?? null,
+      };
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -189,6 +201,7 @@ const initialState = {
   detailsError: null,
   updateError: null,
   statusError: null,
+  activation: null,
 };
 
 /* =====================================================
@@ -217,6 +230,7 @@ const userSlice = createSlice({
     clearCreatedUser: (state) => {
       state.createdUser = null;
       state.createError = null;
+      state.activation = null;
     },
   },
 
@@ -233,19 +247,23 @@ const userSlice = createSlice({
       })
 
       .addCase(createUser.fulfilled, (state, action) => {
-        state.creating = false;
-        state.createdUser = action.payload;
+  state.creating = false;
 
-        if (action.payload?._id) {
-          const exists = state.users.some(
-            (user) => user._id === action.payload._id
-          );
+  state.createdUser = action.payload.user;
+  state.activation = action.payload.activation;
 
-          if (!exists) {
-            state.users.unshift(action.payload);
-          }
-        }
-      })
+  const newUser = action.payload.user;
+
+  if (newUser?._id) {
+    const exists = state.users.some(
+      (user) => user._id === newUser._id
+    );
+
+    if (!exists) {
+      state.users.unshift(newUser);
+    }
+  }
+})
 
       .addCase(createUser.rejected, (state, action) => {
         state.creating = false;
