@@ -262,7 +262,12 @@ export const allRegistersNoFeePaid = () =>
   API.get("/api/register/no-registration-fee-paid");
 
 // Statistiques des inscriptions
-export const getRegistrationStats = () => API.get("/api/register/stats");
+export const getRegistrationStats = (params = {}) =>
+  API.get("/api/register/stats", { params });
+
+// Statistiques comparatives des inscriptions par année scolaire
+export const getRegistrationStatsByYear = (params = {}) =>
+  API.get("/api/register/stats/by-year", { params });
 
 // Inscriptions d'un étudiant
 export const getRegistrationsByStudent = (studentId) =>
@@ -318,6 +323,10 @@ export const allPayments = (params = {}) =>
 // Récupérer les paiements de l'année scolaire courante
 export const currentPayments = () => API.get("/api/payment/current");
 
+// Statistiques comparatives des paiements par année scolaire
+export const getPaymentStatsByYear = (params = {}) =>
+  API.get("/api/payment/stats/by-year", { params });
+
 export const verifyPublicReceipt = (paymentId) =>
   API.get(`/api/payment/${paymentId}/verify`);
 
@@ -355,6 +364,34 @@ export const uploadFileToCloudinary = (file, category, onProgress) => {
     },
   });
 };
+
+/* ================================================= */
+/* PLATFORM - SCHOOL MANAGEMENT */
+/* ================================================= */
+
+// Créer un établissement avec ses comptes ADMIN et PROMOTER
+export const createSchoolAPI = (data) =>
+  API.post("/api/school/add-school", data);
+
+// Récupérer tous les établissements
+export const getAllSchoolsAPI = (params = {}) =>
+  API.get("/api/school/all", { params });
+
+// Récupérer un établissement
+export const getSchoolByIdAPI = (id) =>
+  API.get(`/api/school/${id}`);
+
+// Modifier un établissement
+export const updateSchoolAPI = (id, data) =>
+  API.put(`/api/school/${id}`, data);
+
+// Activer un établissement
+export const activateSchoolAPI = (id) =>
+  API.patch(`/api/school/${id}/activate`);
+
+// Désactiver un établissement
+export const disableSchoolAPI = (id) =>
+  API.patch(`/api/school/${id}/disable`);
 
 
 

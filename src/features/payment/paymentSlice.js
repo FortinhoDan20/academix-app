@@ -133,6 +133,22 @@ export const getAllCurrentPaid = createAsyncThunk(
 );
 
 /* ================================================= */
+/* GET PAYMENT STATISTICS BY SCHOOL YEAR */
+/* ================================================= */
+
+export const getPaymentStatsByYear = createAsyncThunk(
+  "payment/statsByYear",
+  async (params = {}, { rejectWithValue }) => {
+    try {
+      const response = await api.getPaymentStatsByYear(params);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
+/* ================================================= */
 /* GET PAYMENT DETAILS / INTERNAL RECEIPT */
 /* ================================================= */
 
@@ -201,6 +217,11 @@ const initialState = {
   paymentList: [],
   registersList: [],
   currentPayments: [],
+
+    // Statistiques comparatives des paiements par année scolaire
+  paymentStatsByYear: [],
+  paymentStatsByYearLoading: false,
+  paymentStatsByYearError: null,
 
   loading: false,
   error: null,
@@ -341,6 +362,28 @@ const paymentSlice = createSlice({
           action.payload || "Impossible de charger les paiements courants.";
       })
 
+            /* --------------------------------------------- */
+      /* PAYMENT STATISTICS BY SCHOOL YEAR */
+      /* --------------------------------------------- */
+
+      .addCase(getPaymentStatsByYear.pending, (state) => {
+        state.paymentStatsByYearLoading = true;
+        state.paymentStatsByYearError = null;
+      })
+
+      .addCase(getPaymentStatsByYear.fulfilled, (state, action) => {
+        state.paymentStatsByYearLoading = false;
+        state.paymentStatsByYear = action.payload?.data || [];
+        state.paymentStatsByYearError = null;
+      })
+
+      .addCase(getPaymentStatsByYear.rejected, (state, action) => {
+        state.paymentStatsByYearLoading = false;
+        state.paymentStatsByYearError =
+          action.payload ||
+          "Impossible de charger les statistiques comparatives des paiements.";
+      })
+
       /* --------------------------------------------- */
       /* INTERNAL PAYMENT DETAILS / RECEIPT */
       /* --------------------------------------------- */
@@ -418,6 +461,49 @@ export const {
   clearPublicReceipt,
   clearStudentPaymentHistory,
 } = paymentSlice.actions;
+
+/* ================================================= */
+/* SELECTORS */
+/* ================================================= */
+
+export const selectPaymentList = (state) =>
+  state.payment.paymentList;
+
+export const selectPaymentLoading = (state) =>
+  state.payment.loading;
+
+export const selectPaymentError = (state) =>
+  state.payment.error;
+
+export const selectRegistrationPayments = (state) =>
+  state.payment.registersList;
+
+export const selectCurrentPayments = (state) =>
+  state.payment.currentPayments;
+
+export const selectPaymentDetails = (state) =>
+  state.payment.paymentDetails;
+
+export const selectPublicReceiptDetails = (state) =>
+  state.payment.publicReceiptDetails;
+
+export const selectPublicReceiptLoading = (state) =>
+  state.payment.publicReceiptLoading;
+
+export const selectPublicReceiptError = (state) =>
+  state.payment.publicReceiptError;
+
+export const selectStudentPaymentHistory = (state) =>
+  state.payment.studentPaymentHistory;
+
+export const selectPaymentStatsByYear = (state) =>
+  state.payment.paymentStatsByYear;
+
+export const selectPaymentStatsByYearLoading = (state) =>
+  state.payment.paymentStatsByYearLoading;
+
+export const selectPaymentStatsByYearError = (state) =>
+  state.payment.paymentStatsByYearError;
 
 /* ================================================= */
 /* EXPORT REDUCER */

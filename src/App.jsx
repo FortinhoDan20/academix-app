@@ -75,6 +75,8 @@ import ListCurrentPaid from "./pages/payment/ListCurrentPaid";
 import PaymentReport from "./pages/rapportPDF/PaymentReport";
 import ClassGroup from "./pages/classroom/ClassGroup";
 import AdminDashboard from "./pages/dashboards/AdminDashboard";
+import PromoterDashboard from "./pages/dashboards/PromoterDashboard";
+import StatistiqueFinanciere from "./pages/rapport/StatistiqueFinanciere";
 
 function App() {
   const location = useLocation();
@@ -131,7 +133,15 @@ function App() {
           {/* ================= DASHBOARD ================= */}
           <Route
             index
-            element={role === "ADMIN" ? <AdminDashboard /> : <Dashboard />}
+            element={
+              role === "ADMIN" ? (
+                <AdminDashboard />
+              ) : role === "PROMOTER" ? (
+                <PromoterDashboard />
+              ) : (
+                <Dashboard />
+              )
+            }
           />
 
           {/* ================= USERS ================= */}
@@ -184,10 +194,23 @@ function App() {
           <Route path="/paiements/rapport" element={<PaymentReport />} />
 
           {/* ================= STATISTIQUES ================= */}
-          <Route path="/statistique-global" element={<StatistiqueGlobal />} />
+          <Route
+            path="/statistique-global"
+            element={
+              role === "PROMOTER" ? (
+                <PromoterDashboard />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
           <Route
             path="/statistique-academix"
             element={<StatistiqueEntreprise />}
+          />
+            <Route
+            path="/statistique-financiere"
+            element={<StatistiqueFinanciere />}
           />
         </Route>
 

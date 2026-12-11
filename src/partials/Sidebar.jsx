@@ -100,11 +100,11 @@ function Sidebar({ sidebarOpen, setSidebarOpen, variant = "default" }) {
   const platformDashboard = [
     { to: "/statistique-global", label: "Statistique globale" },
     { to: "/statistique-academix", label: "Statistique Academix" },
-    { to: "/statistique par école", label: "Statistique par école" },
+    { to: "/statistique-par-école", label: "Statistique par école" },
     { to: "/statistique-financiere", label: "Statistique financière" },
   ];
   const platformFinance = [{ to: "/rapport-entreprise", label: "Rapport plateforme" }];
-  const platformSchools = [{ to: "/add-new-school", label: "Créer une école" }, { to: "/list-school", label: "Liste des écoles" }];
+  const platformSchools = [ { to: "/list-school", label: "Liste des écoles" }];
   const platformUsers = [{ to: "/users", label: "Utilisateurs de la plateforme" }];
 
   const promoterDashboard = [{ to: "/statistique-global", label: "Tableau de bord" }];

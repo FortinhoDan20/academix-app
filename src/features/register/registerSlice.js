@@ -112,17 +112,35 @@ export const allRegistersNofeePaid = createAsyncThunk(
   },
 );
 
+
 /* =====================================================
    GET REGISTRATION STATISTICS
 ===================================================== */
 
 export const getRegistrationStats = createAsyncThunk(
   "register/getRegistrationStats",
-  async (_, { rejectWithValue }) => {
+  async (params = {}, { rejectWithValue }) => {
     try {
-      const response = await api.getRegistrationStats();
+      const response = await api.getRegistrationStats(params);
 
       return getResponseData(response);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  },
+);
+
+/* =====================================================
+   GET REGISTRATION STATISTICS BY SCHOOL YEAR
+===================================================== */
+
+export const getRegistrationStatsByYear = createAsyncThunk(
+  "register/getRegistrationStatsByYear",
+  async (params = {}, { rejectWithValue }) => {
+    try {
+      const response = await api.getRegistrationStatsByYear(params);
+
+      return getResponseData(response) ?? [];
     } catch (error) {
       return rejectWithValue(getErrorMessage(error));
     }
@@ -293,6 +311,11 @@ const initialState = {
   pagination: null,
   registrationStats: null,
 
+    // Statistiques comparatives des inscriptions par année scolaire
+  registrationStatsByYear: [],
+  registrationStatsByYearLoading: false,
+  registrationStatsByYearError: null,
+
   studentRegistrations: [],
   classGroupRegistrations: [],
 
@@ -390,6 +413,30 @@ const registerSlice = createSlice({
       .addCase(getRegistrationStats.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
+      })
+
+            /* -----------------------------------------------
+         REGISTRATION STATISTICS BY SCHOOL YEAR
+      ----------------------------------------------- */
+
+      .addCase(getRegistrationStatsByYear.pending, (state) => {
+        state.registrationStatsByYearLoading = true;
+        state.registrationStatsByYearError = null;
+      })
+
+      .addCase(getRegistrationStatsByYear.fulfilled, (state, action) => {
+        state.registrationStatsByYearLoading = false;
+        state.registrationStatsByYear = Array.isArray(action.payload)
+          ? action.payload
+          : [];
+        state.registrationStatsByYearError = null;
+      })
+
+      .addCase(getRegistrationStatsByYear.rejected, (state, action) => {
+        state.registrationStatsByYearLoading = false;
+        state.registrationStatsByYearError =
+          action.payload ||
+          "Impossible de charger les statistiques comparatives des inscriptions.";
       })
 
       /* -----------------------------------------------
@@ -689,6 +736,14 @@ export const selectRegisterError = (state) => state.register.error;
 export const selectRegistersNoFeePaid = (state) =>
   state.register.registersNoFeePaid;
 
+export const selectRegistrationStatsByYear = (state) =>
+  state.register.registrationStatsByYear;
+
+export const selectRegistrationStatsByYearLoading = (state) =>
+  state.register.registrationStatsByYearLoading;
+
+export const selectRegistrationStatsByYearError = (state) =>
+  state.register.registrationStatsByYearError;
 
 /* =====================================================
    REDUCER

@@ -14,7 +14,7 @@ import registerReducer from "../features/register/registerSlice";
 import paymentReducer from "../features/payment/paymentSlice";
 import classGroupReducer from "../features/classroom/classGroupSlice";
 import uploadFileReducer from "../features/upload/UploadFileSlice";
-
+import schoolReducer from "../features/school/schoolSlice";
 import { injectStore } from "../features/api";
 
 const store = configureStore({
@@ -32,6 +32,7 @@ const store = configureStore({
     payment: paymentReducer,
     classGroup: classGroupReducer,
     uploadFile: uploadFileReducer,
+    school: schoolReducer,  
   },
 });
 
