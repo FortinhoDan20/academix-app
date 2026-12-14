@@ -87,56 +87,8 @@ function Header({
           {/* RIGHT SIDE */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
 
-            {/* SEARCH */}
-            <div className="relative">
-              <button
-                type="button"
-                className={`
-                  flex h-10 w-10 items-center justify-center
-                  rounded-xl transition-colors
-                  focus:outline-none focus:ring-2 focus:ring-blue-500
-                  ${
-                    searchModalOpen
-                      ? "bg-gray-200 text-gray-900 dark:bg-gray-800 dark:text-white"
-                      : "text-gray-500 hover:bg-gray-200/70 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
-                  }
-                `}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSearchModalOpen(true);
-                }}
-                aria-label="Ouvrir la recherche"
-                aria-controls="search-modal"
-                aria-expanded={searchModalOpen}
-              >
-                <svg
-                  className="h-5 w-5 fill-current"
-                  viewBox="0 0 16 16"
-                  xmlns="http://www.w3.org/2000/svg"
-                  aria-hidden="true"
-                >
-                  <path d="M7 14c-3.86 0-7-3.14-7-7s3.14-7 7-7 7 3.14 7 7-3.14 7-7 7ZM7 2C4.243 2 2 4.243 2 7s2.243 5 5 5 5-2.243 5-5-2.243-5-5-5Z" />
-                  <path d="m13.314 11.9 2.393 2.393a.999.999 0 1 1-1.414 1.414L11.9 13.314a8.019 8.019 0 0 0 1.414-1.414Z" />
-                </svg>
-              </button>
+   
 
-              <SearchModal
-                id="search-modal"
-                searchId="search"
-                modalOpen={searchModalOpen}
-                setModalOpen={setSearchModalOpen}
-              />
-            </div>
-
-            {/* NOTIFICATIONS */}
-            <div className="flex h-10 w-10 items-center justify-center">
-              <Notifications align="right" />
-            </div>
-
-            {/* HELP */}
-            <div className="flex h-10 w-10 items-center justify-center">
-              <Help align="right" />
-            </div>
 
             {/* THEME */}
             <div className="flex h-10 w-10 items-center justify-center">

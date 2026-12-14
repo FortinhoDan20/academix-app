@@ -1,3 +1,4 @@
+
 import React, { useEffect } from "react";
 import { ToastContainer } from "react-toastify";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
@@ -12,71 +13,76 @@ import MainLayout from "./layout.js/MainLayout";
 /* ================= AUTH ================= */
 import Login from "./pages/auth/Login";
 import ActivateAccount from "./pages/auth/ActivateAccount";
+import ChangePassword from "./pages/auth/ChangePassword";
 
 /* ================= DASHBOARDS ================= */
 import Dashboard from "./pages/Dashoard1";
+import AdminDashboard from "./pages/dashboards/AdminDashboard";
+import PromoterDashboard from "./pages/dashboards/PromoterDashboard";
 
-/* USERS */
+/* ================= USERS ================= */
 import Utilisateur from "./pages/utilisateur/Utilisateur";
 import AddUser from "./pages/utilisateur/AddUser";
 import DetailsInfos from "./pages/utilisateur/DetailsInfos";
 import EditUser from "./pages/utilisateur/EditUser";
 
-/* SCHOOL */
+/* ================= PROFILE ================= */
+import Profile from "./pages/utilisateur/Profile";
+import ProfileStudent from "./pages/student/ProfileStudent";
+
+/* ================= SCHOOL ================= */
 import School from "./pages/school/School";
 import AddSchool from "./pages/school/AddSchool";
 import EditSchool from "./pages/school/EditSchool";
 import DetailsSchool from "./pages/school/DetailsSchool";
 
-/* CYCLE */
+/* ================= CYCLE ================= */
 import Cycle from "./pages/cycle/Cycle";
 
-/* SECTION */
+/* ================= SECTION ================= */
 import Section from "./pages/section/Section";
 
-/* OPTION */
+/* ================= OPTION ================= */
 import Option from "./pages/option/Option";
 
-/* CLASSROOM */
+/* ================= CLASSROOM ================= */
 import Classrroom from "./pages/classroom/Classrroom";
+import ClassGroup from "./pages/classroom/ClassGroup";
 
-/* FEES */
+/* ================= FEES ================= */
 import Fees from "./pages/fees/Fees";
 
-/* PAYMENT */
+/* ================= PAYMENT ================= */
 import NewPaid from "./pages/payment/NewPaid";
 import ListPaid from "./pages/payment/ListPaid";
 import Caisse from "./pages/payment/Caisse";
-
-/* STUDENT */
-import NewStudent from "./pages/student/NewStudent";
-import ListInscrit from "./pages/student/ListInscrit";
-import StudentDetails from "./pages/student/StudentDetails";
-import StudentDossier from "./pages/student/StudentDossier";
-
-/* RAPPORT */
-import RapportGlobal from "./pages/rapport/RapportGlobal";
-import RapportCaisse from "./pages/rapport/RapportCaisse";
-import RapportEntreprise from "./pages/rapport/rapportEntrepise";
-
-/* STATISTIQUES */
-import StatistiqueGlobal from "./pages/rapport/StatistiqueGlobal";
-import StatistiqueEntreprise from "./pages/rapport/StatistiqueEntreprise";
-
-import ProtectedRoute from "./pages/protected/ProtectedRoute";
-import { setUser } from "./features/auth/authSlice";
-
-import Profile from "./pages/student/ProfileStudent";
-import Students from "./pages/student/Students";
 import ListNoFeePaid from "./pages/payment/ListNoFeePaid";
 import Receipt from "./pages/payment/Receipt";
 import VerifyReceipt from "./pages/payment/VerifyReceipt";
 import ListCurrentPaid from "./pages/payment/ListCurrentPaid";
+
+/* ================= STUDENT ================= */
+import NewStudent from "./pages/student/NewStudent";
+import ListInscrit from "./pages/student/ListInscrit";
+import StudentDetails from "./pages/student/StudentDetails";
+import StudentDossier from "./pages/student/StudentDossier";
+import Students from "./pages/student/Students";
+
+/* ================= RAPPORT ================= */
+import RapportGlobal from "./pages/rapport/RapportGlobal";
+import RapportCaisse from "./pages/rapport/RapportCaisse";
+import RapportEntreprise from "./pages/rapport/rapportEntrepise";
 import PaymentReport from "./pages/rapportPDF/PaymentReport";
-import ClassGroup from "./pages/classroom/ClassGroup";
-import AdminDashboard from "./pages/dashboards/AdminDashboard";
-import PromoterDashboard from "./pages/dashboards/PromoterDashboard";
+
+/* ================= STATISTIQUES ================= */
+import StatistiqueGlobal from "./pages/rapport/StatistiqueGlobal";
+import StatistiqueEntreprise from "./pages/rapport/StatistiqueEntreprise";
 import StatistiqueFinanciere from "./pages/rapport/StatistiqueFinanciere";
+
+/* ================= PROTECTION ================= */
+import ProtectedRoute from "./pages/protected/ProtectedRoute";
+import { setUser } from "./features/auth/authSlice";
+import Settings from "./components/Settings";
 
 function App() {
   const location = useLocation();
@@ -144,6 +150,11 @@ function App() {
             }
           />
 
+          {/* ================= MY PROFILE ================= */}
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/change-password" element={<ChangePassword />} />
+
           {/* ================= USERS ================= */}
           <Route path="/users" element={<Utilisateur />} />
           <Route path="/add-new-user" element={<AddUser />} />
@@ -183,7 +194,7 @@ function App() {
           {/* ================= STUDENT ================= */}
           <Route path="/list-inscrit" element={<ListInscrit />} />
           <Route path="/details-student/:id" element={<StudentDetails />} />
-          <Route path="/profile-student" element={<Profile />} />
+          <Route path="/profile-student" element={<ProfileStudent />} />
           <Route path="/student-dossier/:id" element={<StudentDossier />} />
           <Route path="/students" element={<Students />} />
 
@@ -204,11 +215,13 @@ function App() {
               )
             }
           />
+
           <Route
             path="/statistique-academix"
             element={<StatistiqueEntreprise />}
           />
-            <Route
+
+          <Route
             path="/statistique-financiere"
             element={<StatistiqueFinanciere />}
           />

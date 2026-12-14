@@ -15,8 +15,7 @@ const getErrorMessage = (error) => {
   );
 };
 
-// Le backend retourne parfois id et parfois _id.
-// On normalise l'identifiant pour le frontend.
+// Normalisation de l'identifiant utilisateur
 const normalizeUser = (user) => {
   if (!user || typeof user !== "object") return user;
 
@@ -148,7 +147,24 @@ export const detailsUser = createAsyncThunk(
 );
 
 /* =====================================================
-   6. UPDATE USER
+   6. GET MY PROFILE
+   PROFIL DE L'UTILISATEUR CONNECTÉ
+===================================================== */
+
+export const fetchMyProfile = createAsyncThunk(
+  "user/my-profile",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.getMyProfile();
+      return getUserFromResponse(response);
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error));
+    }
+  }
+);
+
+/* =====================================================
+   7. UPDATE USER
 ===================================================== */
 
 export const updateUser = createAsyncThunk(
@@ -164,7 +180,7 @@ export const updateUser = createAsyncThunk(
 );
 
 /* =====================================================
-   7. TOGGLE USER STATUS
+   8. TOGGLE USER STATUS
 ===================================================== */
 
 export const toggleUserStatus = createAsyncThunk(
@@ -184,23 +200,37 @@ export const toggleUserStatus = createAsyncThunk(
 ===================================================== */
 
 const initialState = {
+  // Utilisateur consulté
   user: null,
+
+  // Liste des utilisateurs
   users: [],
+
+  // Utilisateur créé
   createdUser: null,
 
+  // Profil de la personne connectée
+  myProfile: null,
+
+  // Loading states
   loading: false,
   creating: false,
   provisioning: false,
   loadingDetails: false,
+  loadingMyProfile: false,
   updating: false,
   togglingStatus: false,
 
+  // Errors
   error: null,
   createError: null,
   provisionError: null,
   detailsError: null,
+  myProfileError: null,
   updateError: null,
   statusError: null,
+
+  // Activation
   activation: null,
 };
 
@@ -213,24 +243,47 @@ const userSlice = createSlice({
   initialState,
 
   reducers: {
+    /* =============================================
+       CLEAR ERRORS
+    ============================================= */
+
     clearUserError: (state) => {
       state.error = null;
       state.createError = null;
       state.provisionError = null;
       state.detailsError = null;
+      state.myProfileError = null;
       state.updateError = null;
       state.statusError = null;
     },
+
+    /* =============================================
+       CLEAR SELECTED USER
+    ============================================= */
 
     clearSelectedUser: (state) => {
       state.user = null;
       state.detailsError = null;
     },
 
+    /* =============================================
+       CLEAR CREATED USER
+    ============================================= */
+
     clearCreatedUser: (state) => {
       state.createdUser = null;
       state.createError = null;
       state.activation = null;
+    },
+
+    /* =============================================
+       CLEAR MY PROFILE
+    ============================================= */
+
+    clearMyProfile: (state) => {
+      state.myProfile = null;
+      state.myProfileError = null;
+      state.loadingMyProfile = false;
     },
   },
 
@@ -247,23 +300,23 @@ const userSlice = createSlice({
       })
 
       .addCase(createUser.fulfilled, (state, action) => {
-  state.creating = false;
+        state.creating = false;
 
-  state.createdUser = action.payload.user;
-  state.activation = action.payload.activation;
+        state.createdUser = action.payload.user;
+        state.activation = action.payload.activation;
 
-  const newUser = action.payload.user;
+        const newUser = action.payload.user;
 
-  if (newUser?._id) {
-    const exists = state.users.some(
-      (user) => user._id === newUser._id
-    );
+        if (newUser?._id) {
+          const exists = state.users.some(
+            (user) => String(user._id) === String(newUser._id)
+          );
 
-    if (!exists) {
-      state.users.unshift(newUser);
-    }
-  }
-})
+          if (!exists) {
+            state.users.unshift(newUser);
+          }
+        }
+      })
 
       .addCase(createUser.rejected, (state, action) => {
         state.creating = false;
@@ -284,7 +337,8 @@ const userSlice = createSlice({
 
         if (action.payload?._id) {
           const exists = state.users.some(
-            (user) => user._id === action.payload._id
+            (user) =>
+              String(user._id) === String(action.payload._id)
           );
 
           if (!exists) {
@@ -356,6 +410,25 @@ const userSlice = createSlice({
       })
 
       /* =============================================
+         MY PROFILE
+      ============================================= */
+
+      .addCase(fetchMyProfile.pending, (state) => {
+        state.loadingMyProfile = true;
+        state.myProfileError = null;
+      })
+
+      .addCase(fetchMyProfile.fulfilled, (state, action) => {
+        state.loadingMyProfile = false;
+        state.myProfile = action.payload;
+      })
+
+      .addCase(fetchMyProfile.rejected, (state, action) => {
+        state.loadingMyProfile = false;
+        state.myProfileError = action.payload;
+      })
+
+      /* =============================================
          UPDATE USER
       ============================================= */
 
@@ -371,7 +444,7 @@ const userSlice = createSlice({
 
         if (
           state.user?._id &&
-          state.user._id === action.payload?._id
+          String(state.user._id) === String(action.payload?._id)
         ) {
           state.user = {
             ...state.user,
@@ -401,7 +474,7 @@ const userSlice = createSlice({
 
         if (
           state.user?._id &&
-          state.user._id === action.payload?._id
+          String(state.user._id) === String(action.payload?._id)
         ) {
           state.user = {
             ...state.user,
@@ -413,6 +486,17 @@ const userSlice = createSlice({
       .addCase(toggleUserStatus.rejected, (state, action) => {
         state.togglingStatus = false;
         state.statusError = action.payload;
+      })
+
+      /* =============================================
+         LOGOUT
+         RESET MY PROFILE
+      ============================================= */
+
+      .addCase("auth/setLogout", (state) => {
+        state.myProfile = null;
+        state.loadingMyProfile = false;
+        state.myProfileError = null;
       });
   },
 });
@@ -425,6 +509,7 @@ export const {
   clearUserError,
   clearSelectedUser,
   clearCreatedUser,
+  clearMyProfile,
 } = userSlice.actions;
 
 export default userSlice.reducer;

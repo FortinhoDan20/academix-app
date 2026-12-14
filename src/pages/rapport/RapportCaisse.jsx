@@ -1,4 +1,6 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { getAllPayment, selectPaymentList, selectPaymentLoading, selectPaymentError } from "../../features/payment/paymentSlice";
 import { motion } from "framer-motion";
 import {
   Wallet,
@@ -46,38 +48,7 @@ const caisseData = {
       students: 160,
     },
   },
-  transactions: [
-    {
-      id: 1,
-      student: "Jean Bosco",
-      type: "Inscription",
-      amount: 150,
-      status: "Paid",
-      date: "2025-01-10",
-      cycle: "Humanité",
-      reference: "PAY-0001",
-    },
-    {
-      id: 2,
-      student: "Marie Claire",
-      type: "Tranche",
-      amount: 100,
-      status: "Paid",
-      date: "2025-02-12",
-      cycle: "Primaire",
-      reference: "PAY-0002",
-    },
-    {
-      id: 3,
-      student: "Patrick M.",
-      type: "Mensualité",
-      amount: 80,
-      status: "Pending",
-      date: "2025-03-05",
-      cycle: "Humanité",
-      reference: "PAY-0003",
-    },
-  ],
+
 };
 
 const numberFormat = new Intl.NumberFormat("fr-FR", {
@@ -96,6 +67,22 @@ const formatDate = (value) => {
     month: "short",
     year: "numeric",
   });
+};
+
+// Normalise les données de l'API pour l'affichage du rapport.
+const getPaymentDate = (payment) => payment?.date || payment?.createdAt || null;
+const getPaymentAmount = (payment) => Number(payment?.amountPaid) || 0;
+const getStudentName = (payment) =>
+  payment?.student?.name ||
+  payment?.student?.fullName ||
+  payment?.studentName ||
+  "Élève";
+
+const getPaymentStatusLabel = (payment) => {
+  const status = String(payment?.status || payment?.paymentStatus || "").toUpperCase();
+  if (["CANCELLED", "CANCELED", "ANNULÉ", "ANNULE", "VOID"].includes(status)) return "Annulé";
+  if (["PENDING", "EN_ATTENTE", "UNPAID"].includes(status)) return "En attente";
+  return "Payé";
 };
 
 function Panel({ title, subtitle, action, children, className = "" }) {
@@ -239,6 +226,21 @@ function CollectionRate({ rate, revenue, debt, expected }) {
 }
 
 export default function RapportCaisse() {
+  const dispatch = useDispatch();
+  const paymentsFromStore = useSelector(selectPaymentList);
+  const paymentLoading = useSelector(selectPaymentLoading);
+  const paymentError = useSelector(selectPaymentError);
+
+  const paymentList = Array.isArray(paymentsFromStore) ? paymentsFromStore : [];
+
+  const loadPayments = useCallback(() => {
+    dispatch(getAllPayment());
+  }, [dispatch]);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments]);
+
   const cycles = useMemo(() => {
     return Object.entries(caisseData.cycles).map(([name, data]) => {
       const revenue = Number(data.revenue) || 0;
@@ -277,13 +279,75 @@ export default function RapportCaisse() {
     };
   }, [cycles]);
 
+  // Les transactions proviennent maintenant de la même API Redux
+  // que celles utilisées dans PromoterDashboard.
   const transactions = useMemo(
     () =>
-      [...caisseData.transactions].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      ),
-    []
+      [...paymentList]
+        .sort(
+          (a, b) =>
+            new Date(getPaymentDate(b) || 0).getTime() -
+            new Date(getPaymentDate(a) || 0).getTime()
+        )
+        .map((payment) => ({
+          ...payment,
+          id: payment._id || payment.id,
+          student: getStudentName(payment),
+          reference: payment.reference || payment.paymentReference || payment.receiptNumber || payment._id,
+          cycle:
+            payment.register?.cycle?.name ||
+            payment.student?.cycle?.name ||
+            payment.cycle?.name ||
+            payment.cycle ||
+            "—",
+          type:
+            payment.feeType === "REGISTRATION"
+              ? "Inscription"
+              : payment.feeType === "TUITION"
+                ? "Scolarité"
+                : payment.feeType || "Paiement",
+          amount: getPaymentAmount(payment),
+          date: getPaymentDate(payment),
+          displayStatus: getPaymentStatusLabel(payment),
+        })),
+    [paymentList]
   );
+
+  // Même logique de période que PromoterDashboard :
+  // date || createdAt, amountPaid, date locale du navigateur.
+  const paymentPeriodStats = useMemo(() => {
+    const now = new Date();
+
+    const validPayments = paymentList.filter((payment) => {
+      const dateValue = getPaymentDate(payment);
+      return dateValue && !Number.isNaN(new Date(dateValue).getTime());
+    });
+
+    const todayPayments = validPayments.filter((payment) => {
+      const date = new Date(getPaymentDate(payment));
+      return (
+        date.getDate() === now.getDate() &&
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
+      );
+    });
+
+    const monthPayments = validPayments.filter((payment) => {
+      const date = new Date(getPaymentDate(payment));
+      return (
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear()
+      );
+    });
+
+    const sumAmounts = (items) =>
+      items.reduce((total, payment) => total + getPaymentAmount(payment), 0);
+
+    return {
+      today: { amount: sumAmounts(todayPayments), count: todayPayments.length },
+      month: { amount: sumAmounts(monthPayments), count: monthPayments.length },
+    };
+  }, [paymentList]);
 
   return (
     <main className="min-h-screen space-y-6 bg-slate-50/70 pb-8 transition-colors duration-300 dark:bg-gray-950">
@@ -316,6 +380,19 @@ export default function RapportCaisse() {
         </div>
       </header>
 
+      {paymentError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-900/20 dark:text-red-300">
+          Impossible de charger les paiements : {String(paymentError)}
+        </div>
+      )}
+
+      {paymentLoading && (
+        <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-300">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          Chargement des paiements...
+        </div>
+      )}
+
       {/* KPI globaux de l'année scolaire */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
@@ -346,6 +423,40 @@ export default function RapportCaisse() {
           icon={TrendingUp}
           tone="violet"
         />
+      </section>
+
+      {/* Encaissements du jour et du mois */}
+      <section>
+        <div className="mb-4 flex items-center gap-2">
+          <div className="rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+            <CalendarDays size={18} />
+          </div>
+          <div>
+            <h2 className="font-bold text-slate-900 dark:text-white">
+              Suivi des encaissements
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-gray-400">
+              Paiements effectivement reçus aujourd'hui et durant le mois en cours
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <StatCard
+            title="Paiements du jour"
+            value={formatMoney(paymentPeriodStats.today.amount)}
+            description={`${formatNumber(paymentPeriodStats.today.count)} opération(s) encaissée(s) aujourd'hui`}
+            icon={Wallet}
+            tone="green"
+          />
+          <StatCard
+            title="Paiements du mois"
+            value={formatMoney(paymentPeriodStats.month.amount)}
+            description={`${formatNumber(paymentPeriodStats.month.count)} opération(s) encaissée(s) ce mois`}
+            icon={CalendarDays}
+            tone="blue"
+          />
+        </div>
       </section>
 
       {/* Taux et lecture synthétique */}
@@ -498,10 +609,20 @@ export default function RapportCaisse() {
         title="Transactions récentes"
         subtitle="Dernières opérations de paiement enregistrées pendant l'année scolaire active"
         action={
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-            <Receipt size={13} />
-            {formatNumber(transactions.length)} opérations
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={loadPayments}
+              disabled={paymentLoading}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              {paymentLoading ? "Actualisation..." : "Actualiser"}
+            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+              <Receipt size={13} />
+              {formatNumber(transactions.length)} opérations
+            </span>
+          </div>
         }
       >
         {transactions.length === 0 ? (
@@ -532,10 +653,10 @@ export default function RapportCaisse() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-gray-700">
                 {transactions.map((transaction) => {
-                  const isPaid = transaction.status === "Paid";
+                  const isPaid = transaction.displayStatus === "Payé";
                   return (
                     <tr
-                      key={transaction.id}
+                      key={transaction.id || `${transaction.date}-${transaction.reference}`}
                       className="transition hover:bg-slate-50 dark:hover:bg-gray-700/40"
                     >
                       <td className="px-4 py-4">

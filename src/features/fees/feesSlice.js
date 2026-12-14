@@ -1,113 +1,117 @@
+
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as api from "../api";
 
+// ==========================================
+// AJOUTER UNE GRILLE TARIFAIRE
+// ==========================================
 
-export const addNewFees = createAsyncThunk("fees/add",  async ({ finalData, navigate, toast }, { rejectWithValue }) => {
-    
-        try {
-          
-        
-          const response = await api.addNewFees(finalData);    
-    
-          toast.success(
-            response.data.message
-          );
-        
-          navigate("/fees-list");
-    
-          /* ================= RETURN DATA ================= */
-    
-          return response.data;
-    
-        } catch (error) {
+export const addNewFees = createAsyncThunk(
+  "fees/add",
+  async ({ finalData, navigate, toast }, { rejectWithValue }) => {
+    try {
+      const response = await api.addNewFees(finalData);
 
-          const message =
-            error.response?.data?.message ||
-            error.message ||
-            "Erreur serveur";
-    
-          toast.error(message);
-    
-          return rejectWithValue(message);
-        }
-      
-})
+      toast.success(response.data.message);
 
-export const getAllFees = createAsyncThunk("fees/all", async(_, { rejectWithValue }) => {
-  
-        try {
-            console.log("on est ici sur frais scolaire")
-            const response = await api.getAllFees()
-            console.log("frais :", response )
+      navigate("/fees-list");
 
-            return response.data
+      return response.data.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Erreur serveur";
 
-  
-        } catch (error) {
+      toast.error(message);
 
-          const message =
-            error.response?.data?.message ||
-            error.message ||
-            "Erreur serveur";
-    
-          toast.error(message);
-    
-          return rejectWithValue(message);
-        }
-  
-})
+      return rejectWithValue(message);
+    }
+  }
+);
 
+// ==========================================
+// RECUPERER TOUTES LES GRILLES TARIFAIRES
+// ==========================================
 
-  const feesSlice = createSlice({
+export const getAllFees = createAsyncThunk(
+  "fees/all",
+  async (params = {}, { rejectWithValue }) => {
+    try {
+      const response = await api.getAllFees(params);
 
-    name: "fees",
+      return response.data.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Erreur lors de la récupération des frais.";
 
-    initialState: {
+      return rejectWithValue(message);
+    }
+  }
+);
 
-      fees: {},
+// ==========================================
+// SLICE
+// ==========================================
 
-      allFees: [],
+const feesSlice = createSlice({
+  name: "fees",
 
-      loading: false,
+  initialState: {
+    fees: null,
+    allFees: [],
+    loading: false,
+    error: null,
+  },
 
-      error: null,
+  reducers: {
+    clearFeesError: (state) => {
+      state.error = null;
     },
-     extraReducers: (builder) => {
-    
-        builder  
-          .addCase(addNewFees.pending, (state) => {    
-            state.loading = true;    
-            state.error = null;
-          })
-      
-          .addCase(addNewFees.fulfilled, (state, action) => {    
-            state.loading = false;     
-            state.fees = action.payload;         
-            state.error = null;
-          })        
-          .addCase(addNewFees.rejected, (state, action) => {    
-            state.loading = false;    
-            state.error = action.payload || "Erreur de connexion";
-          })
+  },
 
-          .addCase(getAllFees.pending, (state) => {    
-            state.loading = true;    
-            state.error = null;
-          })
-      
-          .addCase(getAllFees.fulfilled, (state, action) => {    
-            state.loading = false;     
-            state.allFees = action.payload.data;         
-            state.error = null;
-          })        
-          .addCase(getAllFees.rejected, (state, action) => {    
-            state.loading = false;    
-            state.error = action.payload || "Erreur de connexion";
-          })
+  extraReducers: (builder) => {
+    builder
 
-          
-      },
+      // AJOUT
+      .addCase(addNewFees.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
 
-  })
+      .addCase(addNewFees.fulfilled, (state, action) => {
+        state.loading = false;
+        state.fees = action.payload;
+        state.allFees.unshift(action.payload);
+        state.error = null;
+      })
 
-  export default feesSlice.reducer
+      .addCase(addNewFees.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || "Erreur de connexion";
+      })
+
+      // LISTE
+      .addCase(getAllFees.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+
+      .addCase(getAllFees.fulfilled, (state, action) => {
+        state.loading = false;
+        state.allFees = action.payload || [];
+        state.error = null;
+      })
+
+      .addCase(getAllFees.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || "Erreur de connexion";
+      });
+  },
+});
+
+export const { clearFeesError } = feesSlice.actions;
+
+export default feesSlice.reducer;
