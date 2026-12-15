@@ -1,4 +1,3 @@
-
 import React, { useEffect } from "react";
 import { ToastContainer } from "react-toastify";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
@@ -83,6 +82,7 @@ import StatistiqueFinanciere from "./pages/rapport/StatistiqueFinanciere";
 import ProtectedRoute from "./pages/protected/ProtectedRoute";
 import { setUser } from "./features/auth/authSlice";
 import Settings from "./components/Settings";
+import SuperAdminDashbord from "./pages/dashboards/SuperAdminDashbord";
 
 function App() {
   const location = useLocation();
@@ -140,7 +140,9 @@ function App() {
           <Route
             index
             element={
-              role === "ADMIN" ? (
+              role === "SUPER_ADMIN" ? (
+                <SuperAdminDashbord />
+              ) : role === "ADMIN" ? (
                 <AdminDashboard />
               ) : role === "PROMOTER" ? (
                 <PromoterDashboard />

@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
 import { motion } from "framer-motion";
 import {
   Download,
@@ -15,12 +18,24 @@ import {
   XCircle,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
-import { getAllRegisters } from "../../features/register/registerSlice";
+import {
+  getAllRegisters,
+  getRegisterById,
+  updateRegistration,
+  suspendRegistration,
+  reactivateRegistration,
+  cancelRegistration,
+} from "../../features/register/registerSlice";
 import { useSelector } from "react-redux";
 import { getAllCycle } from "../../features/cycle/cycleSlice";
 import { getAllSection } from "../../features/section/sectionSlice";
 import { getAllYears } from "../../features/year/yearSlice";
 import { getAllOptions } from "../../features/option/optionSlice";
+import {
+  getStudentPaymentHistory,
+  clearStudentPaymentHistory,
+  selectStudentPaymentHistory,
+} from "../../features/payment/paymentSlice";
 import { GraduationCap, BookOpen } from "lucide-react";
 import { User } from "lucide-react";
 import { Users } from "lucide-react";
@@ -34,6 +49,7 @@ export default function ListInscrit() {
   const { sections = [] } = useSelector((state) => state.section);
   const { allYears = [] } = useSelector((state) => state.year);
   const { options = [] } = useSelector((state) => state.option);
+  const paymentHistory = useSelector(selectStudentPaymentHistory);
 
   const [filters, setFilters] = useState({
     search: "",
@@ -43,10 +59,20 @@ export default function ListInscrit() {
     option: "",
     classGroup: "",
     year: "",
+    status: "",
   });
 
   const [page, setPage] = useState(1);
   const perPage = 5;
+
+  // Gestion des modales d'actions sur une inscription
+  const [activeModal, setActiveModal] = useState(null);
+  const [modalRegistration, setModalRegistration] = useState(null);
+  const [editClassGroupId, setEditClassGroupId] = useState("");
+  const [actionReason, setActionReason] = useState("");
+  const [modalLoading, setModalLoading] = useState(false);
+  const [modalError, setModalError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
   /* ================= FILTER CASCADE ================= */
 
@@ -180,6 +206,16 @@ const filteredClassGroups = useMemo(() => {
       const matchYear =
         !filters.year || getId(item?.yearId) === filters.year;
 
+      const itemStatus = String(
+        item?.registerStatus ||
+          item?.status ||
+          item?.registrationStatus ||
+          "ACTIVE"
+      ).toLowerCase();
+
+      const matchStatus =
+        !filters.status || itemStatus === filters.status;
+
       return (
         matchSearch &&
         matchCycle &&
@@ -187,7 +223,8 @@ const filteredClassGroups = useMemo(() => {
         matchSection &&
         matchOption &&
         matchClassGroup &&
-        matchYear
+        matchYear &&
+        matchStatus
       );
     });
   }, [registers, filters]);
@@ -337,6 +374,7 @@ const filteredClassGroups = useMemo(() => {
       option: "",
       classGroup: "",
       year: "",
+      status: "",
     });
 
     setPage(1);
@@ -413,7 +451,10 @@ const filteredClassGroups = useMemo(() => {
 
   const getRegistrationStatus = (registration) => {
   const status = String(
-    registration?.status || registration?.registrationStatus || "active"
+    registration?.registerStatus ||
+      registration?.status ||
+      registration?.registrationStatus ||
+      "ACTIVE"
   ).toLowerCase();
 
   const statusConfig = {
@@ -441,6 +482,305 @@ const filteredClassGroups = useMemo(() => {
 
   return statusConfig[status] || statusConfig.active;
 };
+
+  const getCurrentStatus = (registration) =>
+    String(
+      registration?.registerStatus ||
+        registration?.status ||
+        registration?.registrationStatus ||
+        "ACTIVE"
+    ).toLowerCase();
+
+  // Prépare une ligne homogène pour les exports Excel et PDF.
+  const getExportRows = () =>
+    filtered.map((registration, index) => {
+      const student = registration?.studentId || {};
+      const group = getClassGroup(registration);
+      const status = getCurrentStatus(registration);
+      const statusLabels = {
+        active: "Active",
+        suspended: "Suspendue",
+        cancelled: "Annulée",
+        completed: "Terminée",
+      };
+
+      return {
+        Numero: index + 1,
+        Matricule: student?.matricule || "—",
+        Nom: student?.nom || "—",
+        Postnom: student?.postnom || "—",
+        Prenom: student?.prenom || "—",
+        Sexe: student?.sexe === "M" ? "Masculin" : student?.sexe === "F" ? "Féminin" : "—",
+        Cycle: group?.cycleId?.name || registration?.cycleId?.name || "—",
+        Section: group?.sectionId?.name || registration?.sectionId?.name || "—",
+        Option: group?.optionId?.name || registration?.optionId?.name || "—",
+        Groupe: group?.name || "—",
+        AnneeScolaire:
+          registration?.yearId?.name ||
+          registration?.yearId?.label ||
+          registration?.yearId?.year ||
+          "—",
+        Statut: statusLabels[status] || status,
+      };
+    });
+
+  const handleExportExcel = () => {
+    const rows = getExportRows();
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet["!cols"] = [
+      { wch: 8 }, { wch: 18 }, { wch: 20 }, { wch: 20 },
+      { wch: 20 }, { wch: 14 }, { wch: 18 }, { wch: 20 },
+      { wch: 20 }, { wch: 24 }, { wch: 18 }, { wch: 16 },
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Inscriptions");
+    XLSX.writeFile(
+      workbook,
+      `liste_inscriptions_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
+  };
+
+  const handleExportPDF = () => {
+    const rows = getExportRows();
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const dateEdition = new Date().toLocaleDateString("fr-FR");
+
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text("LISTE DES ELEVES INSCRITS", 14, 16);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Date d'edition : ${dateEdition}`, 14, 23);
+    doc.text(`Nombre d'inscriptions : ${rows.length}`, 14, 29);
+
+    // Les libellés doivent correspondre aux valeurs visibles dans les sélecteurs.
+    const selectedYear = allYears.find((item) => item?._id === filters.year);
+    const selectedCycleForExport = cycles.find((item) => item?._id === filters.cycle);
+    const selectedSection = sections.find((item) => item?._id === filters.section);
+    const selectedOption = options.find((item) => item?._id === filters.option);
+    const selectedGroup = filteredClassGroups.find((item) => item?._id === filters.classGroup);
+    const subCycleLabel = subCycleOptions.find((item) => item._id === filters.subCycle)?.name;
+    const statusLabels = {
+      active: "Active",
+      suspended: "Suspendue",
+      cancelled: "Annulée",
+      completed: "Terminée",
+    };
+
+    const activeFilters = [
+      filters.search ? `Recherche : ${filters.search}` : null,
+      filters.year
+        ? `Année scolaire : ${selectedYear?.year || selectedYear?.name || selectedYear?.label || rows.find((row) => row.AnneeScolaire !== "—")?.AnneeScolaire || "Non renseignée"}`
+        : null,
+      filters.cycle ? `Cycle : ${selectedCycleForExport?.name || "Non renseigné"}` : null,
+      filters.subCycle ? `Sous-cycle : ${subCycleLabel || filters.subCycle}` : null,
+      filters.section ? `Section : ${selectedSection?.name || "Non renseignée"}` : null,
+      filters.option ? `Option : ${selectedOption?.name || "Non renseignée"}` : null,
+      filters.classGroup ? `Groupe pédagogique : ${selectedGroup?.name || rows.find((row) => row.Groupe !== "—")?.Groupe || "Non renseigné"}` : null,
+      filters.status ? `Statut : ${statusLabels[filters.status] || filters.status}` : null,
+    ].filter(Boolean);
+    let tableStartY = 36;
+    if (activeFilters.length) {
+      const filterText = `Filtres : ${activeFilters.join(" | ")}`;
+      const filterLines = doc.splitTextToSize(filterText, 265);
+      doc.text(filterLines, 14, 35);
+      tableStartY = 35 + filterLines.length * 4 + 4;
+    }
+
+    autoTable(doc, {
+      startY: tableStartY,
+      head: [["N°", "Matricule", "Nom", "Postnom", "Prenom", "Sexe", "Cycle", "Section", "Option", "Groupe", "Annee", "Statut"]],
+      body: rows.map((row) => [
+        row.Numero, row.Matricule, row.Nom, row.Postnom, row.Prenom,
+        row.Sexe, row.Cycle, row.Section, row.Option, row.Groupe,
+        row.AnneeScolaire, row.Statut,
+      ]),
+      styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
+      headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      margin: { left: 10, right: 10 },
+    });
+
+    // Ouvre le PDF dans un nouvel onglet au lieu de le télécharger automatiquement.
+    doc.output("dataurlnewwindow");
+  };
+
+  const closeModal = () => {
+    setActiveModal(null);
+    setModalRegistration(null);
+    setEditClassGroupId("");
+    setActionReason("");
+    setModalError("");
+    setModalLoading(false);
+    dispatch(clearStudentPaymentHistory());
+  };
+
+  const handleViewDetails = async (registration) => {
+    setModalRegistration(registration);
+    setModalError("");
+    setActiveModal("details");
+    setModalLoading(true);
+
+    dispatch(clearStudentPaymentHistory());
+
+    try {
+      const [details] = await Promise.all([
+        dispatch(getRegisterById(registration._id)).unwrap(),
+        dispatch(getStudentPaymentHistory(registration._id)).unwrap(),
+      ]);
+      setModalRegistration(details || registration);
+    } catch (error) {
+      setModalError(
+        typeof error === "string"
+          ? error
+          : error?.message || "Impossible de charger les détails de cette inscription."
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleEditRegistration = (registration) => {
+    if (getCurrentStatus(registration) === "suspended") {
+      setModalError("Réactivez d'abord cette inscription avant de la modifier.");
+      setModalRegistration(registration);
+      setActiveModal("message");
+      return;
+    }
+
+    setModalRegistration(registration);
+    setEditClassGroupId(getGroupId(registration));
+    setModalError("");
+    setActiveModal("edit");
+  };
+
+  const handleSaveEdit = async (event) => {
+    event.preventDefault();
+    if (!modalRegistration?._id || !editClassGroupId) {
+      setModalError("Veuillez sélectionner un groupe pédagogique.");
+      return;
+    }
+
+    setModalLoading(true);
+    setModalError("");
+
+    try {
+      await dispatch(
+        updateRegistration({
+          registrationId: modalRegistration._id,
+          data: { classGroupId: editClassGroupId },
+        })
+      ).unwrap();
+
+      await dispatch(getAllRegisters()).unwrap();
+      setSuccessMessage("L'inscription a été modifiée avec succès.");
+      closeModal();
+    } catch (error) {
+      setModalError(
+        typeof error === "string"
+          ? error
+          : "La modification de l'inscription a échoué."
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleSuspendRegistration = (registration) => {
+    setModalRegistration(registration);
+    setActionReason("");
+    setModalError("");
+    setActiveModal("suspend");
+  };
+
+  const handleCancelRegistration = (registration) => {
+    setModalRegistration(registration);
+    setActionReason("");
+    setModalError("");
+    setActiveModal("cancel");
+  };
+
+  const handleReactivateRegistration = async (registration) => {
+    setModalRegistration(registration);
+    setModalError("");
+    setModalLoading(true);
+    setActiveModal("reactivate");
+
+    try {
+      await dispatch(reactivateRegistration(registration._id)).unwrap();
+      await dispatch(getAllRegisters()).unwrap();
+      setSuccessMessage("L'inscription a été réactivée avec succès.");
+      closeModal();
+    } catch (error) {
+      setModalError(
+        typeof error === "string"
+          ? error
+          : "La réactivation de l'inscription a échoué."
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const handleSubmitStatusAction = async (event) => {
+    event.preventDefault();
+
+    const reason = actionReason.trim();
+    if (!reason) {
+      setModalError("Le motif est obligatoire.");
+      return;
+    }
+
+    if (!modalRegistration?._id) {
+      setModalError("Inscription introuvable.");
+      return;
+    }
+
+    setModalLoading(true);
+    setModalError("");
+
+    try {
+      if (activeModal === "suspend") {
+        await dispatch(
+          suspendRegistration({
+            registrationId: modalRegistration._id,
+            reason,
+          })
+        ).unwrap();
+        setSuccessMessage("L'inscription a été suspendue.");
+      } else {
+        await dispatch(
+          cancelRegistration({
+            registrationId: modalRegistration._id,
+            reason,
+          })
+        ).unwrap();
+        setSuccessMessage("L'inscription a été annulée.");
+      }
+
+      await dispatch(getAllRegisters()).unwrap();
+      closeModal();
+    } catch (error) {
+      setModalError(
+        typeof error === "string"
+          ? error
+          : "L'opération sur l'inscription a échoué."
+      );
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
+  const modalStudentName = modalRegistration?.studentId
+    ? [
+        modalRegistration.studentId.nom,
+        modalRegistration.studentId.postnom,
+        modalRegistration.studentId.prenom,
+      ].filter(Boolean).join(" ")
+    : "Élève non renseigné";
+
+  const modalGroup = getClassGroup(modalRegistration || {});
+  const modalYear = modalRegistration?.yearId;
 
   return (
     <div className="relative min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-100/70 dark:from-slate-950 dark:via-gray-950 dark:to-indigo-950/30 p-4 sm:p-6 xl:p-8">
@@ -494,12 +834,24 @@ const filteredClassGroups = useMemo(() => {
                 Réinitialiser
               </button>
 
-              <button className="h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2 shadow-sm transition">
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                disabled={filtered.length === 0}
+                title="Exporter toutes les inscriptions filtrées au format Excel"
+                className="h-11 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-white flex items-center gap-2 shadow-sm transition"
+              >
                 <Download size={17} />
                 Excel
               </button>
 
-              <button className="h-11 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white flex items-center gap-2 shadow-sm transition">
+              <button
+                type="button"
+                onClick={handleExportPDF}
+                disabled={filtered.length === 0}
+                title="Exporter toutes les inscriptions filtrées au format PDF"
+                className="h-11 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 disabled:cursor-not-allowed text-white flex items-center gap-2 shadow-sm transition"
+              >
                 <Download size={17} />
                 PDF
               </button>
@@ -572,7 +924,7 @@ const filteredClassGroups = useMemo(() => {
           </div>
 
           {/* Niveau 1 : recherche, année, cycle */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="relative">
               <Search
                 size={18}
@@ -607,6 +959,20 @@ const filteredClassGroups = useMemo(() => {
               value={filters.cycle}
               options={cycles}
               onChange={handleCycleChange}
+            />
+
+            <FilterSelect
+              label="Statut : tous"
+              value={filters.status}
+              options={[
+                { _id: "active", name: "Active" },
+                { _id: "suspended", name: "Suspendue" },
+                { _id: "cancelled", name: "Annulée" },
+                { _id: "completed", name: "Terminée" },
+              ]}
+              onChange={(value) =>
+                setFilters((prev) => ({ ...prev, status: value }))
+              }
             />
           </div>
 
@@ -702,9 +1068,7 @@ const filteredClassGroups = useMemo(() => {
         paginated.map((s) => {
           const status = getRegistrationStatus(s);
 
-          const currentStatus = String(
-            s?.status || s?.registrationStatus || "active"
-          ).toLowerCase();
+          const currentStatus = getCurrentStatus(s);
 
           return (
             <tr
@@ -927,6 +1291,388 @@ const filteredClassGroups = useMemo(() => {
           </div>
         </div>
       </motion.div>
+
+      {/* ================= MODALES D'INSCRIPTION ================= */}
+      {successMessage && (
+        <div className="fixed bottom-5 right-5 z-[100] max-w-sm rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-xl">
+          <div className="flex items-center justify-between gap-4">
+            <span>{successMessage}</span>
+            <button
+              type="button"
+              onClick={() => setSuccessMessage("")}
+              className="text-white/90 hover:text-white"
+              aria-label="Fermer le message"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeModal && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !modalLoading) {
+              closeModal();
+            }
+          }}
+        >
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-700">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {activeModal === "details" && "Détails de l'inscription"}
+                  {activeModal === "edit" && "Modifier l'inscription"}
+                  {activeModal === "suspend" && "Suspendre l'inscription"}
+                  {activeModal === "cancel" && "Annuler l'inscription"}
+                  {activeModal === "reactivate" && "Réactivation"}
+                  {activeModal === "message" && "Information"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {modalStudentName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={modalLoading}
+                className="rounded-lg px-3 py-1 text-2xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:hover:bg-slate-800 dark:hover:text-white"
+                aria-label="Fermer"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="max-h-[75vh] overflow-y-auto p-6">
+              {modalError && (
+                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                  {modalError}
+                </div>
+              )}
+
+              {activeModal === "details" && (
+                <div className="space-y-5">
+                  {modalLoading ? (
+                    <div className="py-10 text-center text-sm text-slate-500">
+                      Chargement des détails...
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Matricule</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalRegistration?.studentId?.matricule || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Sexe</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalRegistration?.studentId?.sexe || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Année scolaire</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {typeof modalYear === "object"
+                              ? modalYear?.year || modalYear?.name || "—"
+                              : allYears.find((year) => year._id === modalYear)?.year || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Date d'inscription</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalRegistration?.registerDate
+                              ? new Date(modalRegistration.registerDate).toLocaleDateString("fr-FR")
+                              : "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Cycle</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalGroup?.cycleId?.name || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Groupe pédagogique</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalGroup?.name || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Section</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalGroup?.sectionId?.name || "—"}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                          <p className="text-xs text-slate-500">Option</p>
+                          <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                            {modalGroup?.optionId?.name || "—"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                        <h3 className="mb-3 text-sm font-bold text-slate-800 dark:text-white">
+                          Statut de l'inscription
+                        </h3>
+                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${getRegistrationStatus(modalRegistration || {}).className}`}>
+                          {getRegistrationStatus(modalRegistration || {}).label}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                        <h3 className="mb-2 text-sm font-bold text-slate-800 dark:text-white">
+                          Historique des changements de statut
+                        </h3>
+                        {Array.isArray(modalRegistration?.statusHistory) &&
+                        modalRegistration.statusHistory.length > 0 ? (
+                          <div className="space-y-3">
+                            {modalRegistration.statusHistory.map((history, index) => (
+                              <div key={history._id || index} className="border-l-2 border-indigo-300 pl-3">
+                                <p className="text-sm font-semibold text-slate-800 dark:text-white">
+                                  {history.oldStatus || "—"} → {history.newStatus || "—"}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {history.reason || "Aucun motif indiqué"}
+                                  {history.date
+                                    ? ` · ${new Date(history.date).toLocaleString("fr-FR")}`
+                                    : ""}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-slate-500">
+                            Aucun changement de statut enregistré.
+                          </p>
+                        )}
+                      </div>
+
+                      {(() => {
+                        const historyData = paymentHistory?.data || paymentHistory || {};
+                        const payments = Array.isArray(historyData?.payments)
+                          ? historyData.payments
+                          : [];
+                        const tuition = historyData?.tuition || {};
+                        const registrationFee = historyData?.registration || {};
+                        const totalPaid = payments.reduce(
+                          (sum, payment) => sum + Number(payment?.amountPaid || 0),
+                          0
+                        );
+                        const formatMoney = (amount) =>
+                          `${Number(amount || 0).toLocaleString("fr-FR")} ` +
+                          (payments.find((payment) => payment?.currency)?.currency || "");
+                        const formatDate = (value) => value
+                          ? new Date(value).toLocaleDateString("fr-FR")
+                          : "—";
+                        const feeLabel = (value) => {
+                          const labels = {
+                            REGISTRATION: "Frais d'inscription",
+                            TUITION: "Frais scolaires",
+                          };
+                          return labels[value] || value || "—";
+                        };
+                        return (
+                          <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <h3 className="text-sm font-bold text-slate-800 dark:text-white">
+                                  Historique des paiements
+                                </h3>
+                                <p className="mt-1 text-xs text-slate-500">
+                                  Tous les versements associés à cette inscription.
+                                </p>
+                              </div>
+                              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                {payments.length} paiement(s)
+                              </span>
+                            </div>
+
+                            <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+                                <p className="text-xs text-slate-500">Total encaissé</p>
+                                <p className="mt-1 text-lg font-bold text-emerald-600">
+                                  {formatMoney(totalPaid)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+                                <p className="text-xs text-slate-500">Frais scolaires restant</p>
+                                <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+                                  {formatMoney(tuition?.remaining)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800">
+                                <p className="text-xs text-slate-500">Frais d'inscription</p>
+                                <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+                                  {registrationFee?.paid ? "Payés" : "Non payés"}
+                                </p>
+                              </div>
+                            </div>
+
+                            {payments.length > 0 ? (
+                              <div className="overflow-x-auto">
+                                <table className="w-full min-w-[760px] text-left text-xs">
+                                  <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                                    <tr>
+                                      <th className="px-3 py-3">N° reçu</th>
+                                      <th className="px-3 py-3">Date</th>
+                                      <th className="px-3 py-3">Type de frais</th>
+                                      <th className="px-3 py-3">Tranche</th>
+                                      <th className="px-3 py-3">Mode</th>
+                                      <th className="px-3 py-3 text-right">Montant</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {payments.map((payment, index) => (
+                                      <tr key={payment?._id || index} className="border-t border-slate-100 dark:border-slate-700">
+                                        <td className="px-3 py-3 font-semibold text-slate-800 dark:text-white">
+                                          {payment?.paymentNumber || "—"}
+                                        </td>
+                                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
+                                          {formatDate(payment?.date || payment?.createdAt)}
+                                        </td>
+                                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
+                                          {feeLabel(payment?.feeType)}
+                                        </td>
+                                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
+                                          {payment?.tranche || payment?.month || "—"}
+                                        </td>
+                                        <td className="px-3 py-3 text-slate-600 dark:text-slate-300">
+                                          {payment?.paymentMode || "—"}
+                                        </td>
+                                        <td className="px-3 py-3 text-right font-semibold text-slate-800 dark:text-white">
+                                          {formatMoney(payment?.amountPaid)}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            ) : (
+                              <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500 dark:bg-slate-800">
+                                Aucun paiement n'a encore été enregistré pour cette inscription.
+                              </p>
+                            )}
+                          </section>
+                        );
+                      })()}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {activeModal === "edit" && (
+                <form onSubmit={handleSaveEdit} className="space-y-5">
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Nouveau groupe pédagogique
+                    </label>
+                    <select
+                      value={editClassGroupId}
+                      onChange={(event) => setEditClassGroupId(event.target.value)}
+                      className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                      required
+                    >
+                      <option value="">Sélectionner un groupe</option>
+                      {filteredClassGroups
+                        .filter((group) => {
+                          const currentYearId = getId(modalRegistration?.yearId);
+                          return !currentYearId ||
+                            registers.some((registration) =>
+                              getGroupId(registration) === group._id &&
+                              getId(registration?.yearId) === currentYearId
+                            );
+                        })
+                        .map((group) => (
+                          <option key={group._id} value={group._id}>
+                            {group.name || "Groupe sans nom"}
+                          </option>
+                        ))}
+                    </select>
+                    <p className="mt-2 text-xs text-slate-500">
+                      La modification concerne uniquement le groupe pédagogique. L'année scolaire et l'élève restent inchangés.
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-3">
+                    <button type="button" onClick={closeModal} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                      Fermer
+                    </button>
+                    <button type="submit" disabled={modalLoading} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                      {modalLoading ? "Enregistrement..." : "Enregistrer"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {(activeModal === "suspend" || activeModal === "cancel") && (
+                <form onSubmit={handleSubmitStatusAction} className="space-y-5">
+                  <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                    {activeModal === "suspend"
+                      ? "L'inscription sera suspendue. Vous pourrez la réactiver ultérieurement."
+                      : "L'annulation de cette inscription est une opération sensible. Vérifiez les informations avant de confirmer."}
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Motif {activeModal === "suspend" ? "de suspension" : "d'annulation"} *
+                    </label>
+                    <textarea
+                      value={actionReason}
+                      onChange={(event) => setActionReason(event.target.value)}
+                      rows={4}
+                      required
+                      placeholder="Saisissez le motif..."
+                      className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-3">
+                    <button type="button" onClick={closeModal} disabled={modalLoading} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                      Retour
+                    </button>
+                    <button type="submit" disabled={modalLoading || !actionReason.trim()} className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${activeModal === "suspend" ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"}`}>
+                      {modalLoading ? "Traitement..." : activeModal === "suspend" ? "Confirmer la suspension" : "Confirmer l'annulation"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {activeModal === "reactivate" && (
+                <div className="space-y-4">
+                  {modalLoading ? (
+                    <p className="py-6 text-center text-sm text-slate-500">
+                      Réactivation en cours...
+                    </p>
+                  ) : (
+                    <p className="text-sm text-slate-600 dark:text-slate-300">
+                      {modalError || "L'opération de réactivation est terminée."}
+                    </p>
+                  )}
+                  <div className="flex justify-end">
+                    <button type="button" onClick={closeModal} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+                      Fermer
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activeModal === "message" && (
+                <div className="space-y-4">
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {modalError}
+                  </p>
+                  <div className="flex justify-end">
+                    <button type="button" onClick={closeModal} className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+                      Compris
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

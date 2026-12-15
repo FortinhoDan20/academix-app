@@ -26,7 +26,6 @@ const getErrorMessage = (error) => {
    GET ALL REGISTRATIONS
 ===================================================== */
 
-
 export const getAllRegisters = createAsyncThunk(
   "register/getAllRegisters",
   async (params = {}, { rejectWithValue }) => {
@@ -94,7 +93,6 @@ export const getAllRegisters = createAsyncThunk(
   },
 );
 
-
 /* =====================================================
    GET REGISTRATIONS WITH UNPAID REGISTRATION FEES
 ===================================================== */
@@ -111,7 +109,6 @@ export const allRegistersNofeePaid = createAsyncThunk(
     }
   },
 );
-
 
 /* =====================================================
    GET REGISTRATION STATISTICS
@@ -238,9 +235,12 @@ export const updateRegistration = createAsyncThunk(
 
 export const suspendRegistration = createAsyncThunk(
   "register/suspendRegistration",
-  async (registrationId, { rejectWithValue }) => {
+  async ({ registrationId, reason }, { rejectWithValue }) => {
     try {
-      const response = await api.suspendRegistration(registrationId);
+      const response = await api.suspendRegistration(
+        registrationId,
+        reason
+      );
 
       return getResponseData(response);
     } catch (error) {
@@ -272,9 +272,12 @@ export const reactivateRegistration = createAsyncThunk(
 
 export const cancelRegistration = createAsyncThunk(
   "register/cancelRegistration",
-  async (registrationId, { rejectWithValue }) => {
+  async ({ registrationId, reason }, { rejectWithValue }) => {
     try {
-      const response = await api.cancelRegistration(registrationId);
+      const response = await api.cancelRegistration(
+        registrationId,
+        reason
+      );
 
       return getResponseData(response);
     } catch (error) {
@@ -299,7 +302,6 @@ export const completeRegistration = createAsyncThunk(
     }
   },
 );
-
 /* =====================================================
    INITIAL STATE
 ===================================================== */
@@ -311,7 +313,7 @@ const initialState = {
   pagination: null,
   registrationStats: null,
 
-    // Statistiques comparatives des inscriptions par année scolaire
+  // Statistiques comparatives des inscriptions par année scolaire
   registrationStatsByYear: [],
   registrationStatsByYearLoading: false,
   registrationStatsByYearError: null,
@@ -376,8 +378,8 @@ const registerSlice = createSlice({
       })
 
       /* -----------------------------------------------
-   REGISTRATIONS WITH UNPAID REGISTRATION FEES
------------------------------------------------ */
+         REGISTRATIONS WITH UNPAID REGISTRATION FEES
+      ----------------------------------------------- */
 
       .addCase(allRegistersNofeePaid.pending, (state) => {
         state.loading = true;
@@ -415,7 +417,7 @@ const registerSlice = createSlice({
         state.error = action.payload;
       })
 
-            /* -----------------------------------------------
+      /* -----------------------------------------------
          REGISTRATION STATISTICS BY SCHOOL YEAR
       ----------------------------------------------- */
 
@@ -693,7 +695,6 @@ const registerSlice = createSlice({
       });
   },
 });
-
 /* =====================================================
    ACTIONS
 ===================================================== */

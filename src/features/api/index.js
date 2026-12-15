@@ -385,16 +385,20 @@ export const getRegister = (registrationId) =>
   API.get(`/api/register/${registrationId}`);
 
 // Suspendre une inscription
-export const suspendRegistration = (registrationId) =>
-  API.patch(`/api/register/${registrationId}/suspend`);
+export const suspendRegistration = (registrationId, reason) =>
+  API.patch(`/api/register/${registrationId}/suspend`, {
+    reason,
+  });
 
 // Réactiver une inscription
 export const reactivateRegistration = (registrationId) =>
   API.patch(`/api/register/${registrationId}/reactivate`);
 
 // Annuler une inscription
-export const cancelRegistration = (registrationId) =>
-  API.patch(`/api/register/${registrationId}/cancel`);
+export const cancelRegistration = (registrationId, reason) =>
+  API.patch(`/api/register/${registrationId}/cancel`, {
+    reason,
+  });
 
 // Terminer une inscription
 export const completeRegistration = (registrationId) =>
@@ -509,5 +513,9 @@ export const getMyProfile = getMe;
 /* ================================================= */
 /* EXPORT PAR DÉFAUT */
 /* ================================================= */
+
+// Récupérer les statistiques du tableau de bord SUPER_ADMIN
+export const getPlatformDashboardAPI = () =>
+  API.get("/api/school/platform-dashboard");
 
 export default API;

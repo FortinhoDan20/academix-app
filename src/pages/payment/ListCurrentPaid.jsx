@@ -56,8 +56,11 @@ const ListCurrentPaid = () => {
   const [selectedSubCycle, setSelectedSubCycle] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
   const [selectedOption, setSelectedOption] = useState("");
-  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState("");
   const [selectedTypeFees, setSelectedTypeFees] = useState("");
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState("");
+  const [selectedPaymentMonth, setSelectedPaymentMonth] = useState("");
+  const [selectedTranche, setSelectedTranche] = useState("");
 
   // Pagination et export
   const [currentPage, setCurrentPage] = useState(1);
@@ -86,16 +89,20 @@ const ListCurrentPaid = () => {
   const getStudent = (payment) =>
     payment?.registerId?.studentId || {};
 
+  // Même logique que ListInscrit : le groupe pédagogique est le ClassGroup
+  // lié à l'inscription, pas la salle physique (Classroom).
   const getClassGroup = (payment) =>
-    payment?.registerId?.classGroupId || {};
+    payment?.registerId?.classGroupId ||
+    payment?.registerId?.classGroup ||
+    {};
 
   const getYear = (payment) =>
     payment?.registerId?.yearId?.year ||
     payment?.yearId?.year ||
     "";
 
-  const getClassroom = (payment) =>
-    getClassGroup(payment)?.classroomId?.name || "";
+  const getPedagogicalGroup = (payment) =>
+    getClassGroup(payment)?.name || "";
 
   const getCycle = (payment) =>
     getClassGroup(payment)?.cycleId?.name || "";
@@ -109,6 +116,19 @@ const ListCurrentPaid = () => {
   const getOption = (payment) =>
     getClassGroup(payment)?.optionId?.name || "";
 
+  // Mois scolaire associé au paiement (champ Payment.month, 1 à 12).
+  const getPaymentMonth = (payment) => {
+    const month = Number(payment?.month);
+    return Number.isInteger(month) && month >= 1 && month <= 12
+      ? String(month).padStart(2, "0")
+      : "";
+  };
+
+  const monthLabels = [
+    "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+    "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
+  ];
+
   // --------------------------------------------------
   // FILTRES DÉPENDANTS
   // Les options affichées dépendent des choix précédents
@@ -116,6 +136,22 @@ const ListCurrentPaid = () => {
 
   const yearOptions = useMemo(
     () => uniqueSorted(paymentList.map(getYear)),
+    [paymentList]
+  );
+
+  const paymentModeOptions = useMemo(
+    () => uniqueSorted(paymentList.map((payment) => payment?.paymentMode || "Espèces")),
+    [paymentList]
+  );
+
+  const paymentMonthOptions = useMemo(
+    () => uniqueSorted(paymentList.map(getPaymentMonth)).sort((a, b) => Number(a) - Number(b)),
+    [paymentList]
+  );
+
+  // Les tranches proviennent directement du champ Payment.tranche.
+  const trancheOptions = useMemo(
+    () => uniqueSorted(paymentList.map((payment) => payment?.tranche)),
     [paymentList]
   );
 
@@ -187,8 +223,8 @@ const ListCurrentPaid = () => {
     [paymentsForOptions, selectedOption]
   );
 
-  const classOptions = useMemo(
-    () => uniqueSorted(paymentsForClasses.map(getClassroom)),
+  const groupOptions = useMemo(
+    () => uniqueSorted(paymentsForClasses.map(getPedagogicalGroup)),
     [paymentsForClasses]
   );
 
@@ -204,7 +240,7 @@ const ListCurrentPaid = () => {
     setSelectedSubCycle("");
     setSelectedSection("");
     setSelectedOption("");
-    setSelectedClass("");
+    setSelectedGroup("");
   };
 
   const handleCycleChange = (value) => {
@@ -212,25 +248,25 @@ const ListCurrentPaid = () => {
     setSelectedSubCycle("");
     setSelectedSection("");
     setSelectedOption("");
-    setSelectedClass("");
+    setSelectedGroup("");
   };
 
   const handleSubCycleChange = (value) => {
     setSelectedSubCycle(value);
     setSelectedSection("");
     setSelectedOption("");
-    setSelectedClass("");
+    setSelectedGroup("");
   };
 
   const handleSectionChange = (value) => {
     setSelectedSection(value);
     setSelectedOption("");
-    setSelectedClass("");
+    setSelectedGroup("");
   };
 
   const handleOptionChange = (value) => {
     setSelectedOption(value);
-    setSelectedClass("");
+    setSelectedGroup("");
   };
 
   // --------------------------------------------------
@@ -276,12 +312,23 @@ const ListCurrentPaid = () => {
         !selectedOption || getOption(payment) === selectedOption;
 
       const matchesClass =
-        !selectedClass ||
-        getClassroom(payment) === selectedClass;
+        !selectedGroup ||
+        getPedagogicalGroup(payment) === selectedGroup;
 
       const matchesFeeType =
         !selectedTypeFees ||
         payment?.feeType === selectedTypeFees;
+
+      const matchesPaymentMode =
+        !selectedPaymentMode ||
+        (payment?.paymentMode || "Espèces") === selectedPaymentMode;
+
+      const matchesPaymentMonth =
+        !selectedPaymentMonth ||
+        getPaymentMonth(payment) === selectedPaymentMonth;
+
+      const matchesTranche =
+        !selectedTranche || String(payment?.tranche || "") === selectedTranche;
 
       return (
         matchesSearch &&
@@ -291,7 +338,10 @@ const ListCurrentPaid = () => {
         matchesSection &&
         matchesOption &&
         matchesClass &&
-        matchesFeeType
+        matchesFeeType &&
+        matchesPaymentMode &&
+        matchesPaymentMonth &&
+        matchesTranche
       );
     });
   }, [
@@ -302,8 +352,11 @@ const ListCurrentPaid = () => {
     selectedSubCycle,
     selectedSection,
     selectedOption,
-    selectedClass,
+    selectedGroup,
     selectedTypeFees,
+    selectedPaymentMode,
+    selectedPaymentMonth,
+    selectedTranche,
   ]);
 
   // --------------------------------------------------
@@ -369,8 +422,11 @@ const ListCurrentPaid = () => {
     setSelectedSubCycle("");
     setSelectedSection("");
     setSelectedOption("");
-    setSelectedClass("");
+    setSelectedGroup("");
     setSelectedTypeFees("");
+    setSelectedPaymentMode("");
+    setSelectedPaymentMonth("");
+    setSelectedTranche("");
     setCurrentPage(1);
   };
 
@@ -381,8 +437,11 @@ const ListCurrentPaid = () => {
     selectedSubCycle,
     selectedSection,
     selectedOption,
-    selectedClass,
+    selectedGroup,
     selectedTypeFees,
+    selectedPaymentMode,
+    selectedPaymentMonth,
+    selectedTranche,
   ].filter(Boolean).length;
 
   // --------------------------------------------------
@@ -407,8 +466,11 @@ const ListCurrentPaid = () => {
     selectedSubCycle,
     selectedSection,
     selectedOption,
-    selectedClass,
+    selectedGroup,
     selectedTypeFees,
+    selectedPaymentMode,
+    selectedPaymentMonth,
+    selectedTranche,
     paymentList,
   ]);
 
@@ -432,10 +494,15 @@ const ListCurrentPaid = () => {
           : "",
         Section: selectedSection,
         Option: selectedOption,
-        Classe: selectedClass,
+        "Groupe pédagogique": selectedGroup,
         "Type de frais": selectedTypeFees
           ? getFeeTypeLabel(selectedTypeFees)
           : "",
+        "Mode de paiement": selectedPaymentMode,
+        "Mois de paiement": selectedPaymentMonth
+          ? monthLabels[Number(selectedPaymentMonth) - 1]
+          : "",
+        "Tranche de paiement": selectedTranche,
       };
 
       const activeFilters = Object.entries(filters)
@@ -488,11 +555,13 @@ const ListCurrentPaid = () => {
           student?.postnom || "",
           student?.prenom || "",
           student?.matricule || "",
-          getClassroom(payment) || "-",
+          getClassGroup(payment)?.classroomId?.name || "-",
           getYear(payment) || "-",
           payment?.paymentNumber || "-",
           getFeeTypeLabel(payment?.feeType),
+          payment?.tranche || "-",
           `${formatAmount(payment?.amountPaid)} $`,
+          `${formatAmount(payment?.registerId?.reste)} $`,
         ];
       });
 
@@ -504,11 +573,13 @@ const ListCurrentPaid = () => {
           "Postnom",
           "Prénom",
           "Matricule",
-          "Classe",
+          "Groupe pédagogique",
           "Année",
           "Reçu",
           "Type de frais",
+          "Tranche",
           "Montant payé",
+          "Reste à recouvrer",
         ]],
         body,
         theme: "grid",
@@ -529,7 +600,9 @@ const ListCurrentPaid = () => {
           6: { halign: "center" },
           7: { halign: "center" },
           8: { halign: "center" },
-          9: { halign: "right" },
+          9: { halign: "center" },
+          10: { halign: "right" },
+          11: { halign: "right" },
         },
       });
 
@@ -846,16 +919,16 @@ const ListCurrentPaid = () => {
             </div>
 
             <div>
-              <label className={labelClass}>Classe</label>
+              <label className={labelClass}>Groupe pédagogique</label>
               <select
-                value={selectedClass}
-                onChange={(e) => setSelectedClass(e.target.value)}
-                disabled={!classOptions.length}
+                value={selectedGroup}
+                onChange={(e) => setSelectedGroup(e.target.value)}
+                disabled={!groupOptions.length}
                 className={inputClass}
               >
-                <option value="">Toutes les classes</option>
-                {classOptions.map((classe) => (
-                  <option key={classe} value={classe}>{classe}</option>
+                <option value="">Tous les groupes pédagogiques</option>
+                {groupOptions.map((group) => (
+                  <option key={group} value={group}>{group}</option>
                 ))}
               </select>
             </div>
@@ -870,6 +943,51 @@ const ListCurrentPaid = () => {
                 <option value="">Tous les frais</option>
                 <option value="REGISTRATION">Frais d'inscription</option>
                 <option value="TUITION">Frais scolaires</option>
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Mode de paiement</label>
+              <select
+                value={selectedPaymentMode}
+                onChange={(e) => setSelectedPaymentMode(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">Tous les modes</option>
+                {paymentModeOptions.map((mode) => (
+                  <option key={mode} value={mode}>{mode}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Mois de paiement</label>
+              <select
+                value={selectedPaymentMonth}
+                onChange={(e) => setSelectedPaymentMonth(e.target.value)}
+                className={inputClass}
+              >
+                <option value="">Tous les mois</option>
+                {paymentMonthOptions.map((month) => (
+                  <option key={month} value={month}>
+                    {monthLabels[Number(month) - 1]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={labelClass}>Tranche de paiement</label>
+              <select
+                value={selectedTranche}
+                onChange={(e) => setSelectedTranche(e.target.value)}
+                disabled={!trancheOptions.length}
+                className={inputClass}
+              >
+                <option value="">Toutes les tranches</option>
+                {trancheOptions.map((tranche) => (
+                  <option key={tranche} value={tranche}>{tranche}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -958,7 +1076,7 @@ const ListCurrentPaid = () => {
                   <tr>
                     <th className="px-4 py-4 text-center font-semibold">N°</th>
                     <th className="px-5 py-4 text-left font-semibold">Élève</th>
-                    <th className="px-4 py-4 text-center font-semibold">Classe</th>
+                    <th className="px-4 py-4 text-center font-semibold">Groupe pédagogique</th>
                     <th className="px-4 py-4 text-center font-semibold">Cycle / Section</th>
                     <th className="px-4 py-4 text-center font-semibold">Année</th>
                     <th className="px-4 py-4 text-center font-semibold">Reçu</th>

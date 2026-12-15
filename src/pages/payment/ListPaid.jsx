@@ -12,6 +12,8 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 import { getAllPayment } from "../../features/payment/paymentSlice";
 import { getAllRegisters } from "../../features/register/registerSlice";
@@ -37,7 +39,42 @@ const getStudentName = (student) =>
     .filter(Boolean)
     .join(" ") || "Élève non renseigné";
 
-const getClassGroup = (register) => register?.classGroupId || {};
+// Accepte aussi bien une inscription qu'un paiement populé.
+// Dans un paiement, le groupe pédagogique est sous registerId.classGroupId.
+const getClassGroup = (value) =>
+  value?.registerId?.classGroupId || value?.classGroupId || {};
+const getSubCycle = (register) => getClassGroup(register)?.subCycle || "";
+const getPedagogicalGroup = (register) => getClassGroup(register)?.name || "";
+const getPaymentMonth = (payment) => {
+  const month = Number(payment?.month);
+  if (Number.isInteger(month) && month >= 1 && month <= 12) return String(month).padStart(2, "0");
+  const date = payment?.date || payment?.createdAt;
+  return date && !Number.isNaN(new Date(date).getTime())
+    ? String(new Date(date).getMonth() + 1).padStart(2, "0")
+    : "";
+};
+const getPaymentDateValue = (payment) => {
+  const date = payment?.date || payment?.createdAt;
+  if (!date || Number.isNaN(new Date(date).getTime())) return "";
+  const parsed = new Date(date);
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+const getUnique = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), "fr"));
+
+const normalizeText = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+const isSecondaryCycle = (value) => {
+  const normalized = normalizeText(value);
+  return normalized === "secondaire" || normalized === "secondary" || normalized.includes("secondaire");
+};
 
 const getYear = (payment) =>
   payment?.yearId?.year ||
@@ -123,6 +160,16 @@ const ListPaid = () => {
   const [selectedOption, setSelectedOption] = useState("");
   const [selectedSection, setSelectedSection] = useState("");
   const [selectedFeeType, setSelectedFeeType] = useState("");
+  const [selectedSubCycle, setSelectedSubCycle] = useState("");
+  const [selectedPedagogicalGroup, setSelectedPedagogicalGroup] = useState("");
+  const [selectedPaymentMode, setSelectedPaymentMode] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
+  const [selectedTranche, setSelectedTranche] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [minAmount, setMinAmount] = useState("");
+  const [maxAmount, setMaxAmount] = useState("");
+  const [selectedRegisterStatus, setSelectedRegisterStatus] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -277,49 +324,37 @@ const ListPaid = () => {
 
   const filterOptions = useMemo(() => {
     const classGroups = paymentList.map(getClassGroup);
+    const secondaryGroups = classGroups.filter((group) =>
+      isSecondaryCycle(group?.cycleId?.name),
+    );
+    const selectedSecondaryGroups = selectedCycle
+      ? secondaryGroups.filter(
+          (group) => normalizeText(group?.cycleId?.name) === normalizeText(selectedCycle),
+        )
+      : secondaryGroups;
+    const sectionGroups = selectedSecondaryGroups;
+    const optionGroups = selectedSection
+      ? selectedSecondaryGroups.filter(
+          (group) => normalizeText(group?.sectionId?.name) === normalizeText(selectedSection),
+        )
+      : selectedSecondaryGroups;
 
     return {
-      years: [
-        ...new Set(
-          paymentList
-            .map(getYear)
-            .filter((year) => year !== "Année inconnue"),
-        ),
-      ].sort(),
-
-      classes: [
-        ...new Set(
-          classGroups
-            .map((group) => group?.classroomId?.name)
-            .filter(Boolean),
-        ),
-      ].sort(),
-
-      cycles: [
-        ...new Set(
-          classGroups
-            .map((group) => group?.cycleId?.name)
-            .filter(Boolean),
-        ),
-      ].sort(),
-
-      sections: [
-        ...new Set(
-          classGroups
-            .map((group) => group?.sectionId?.name)
-            .filter(Boolean),
-        ),
-      ].sort(),
-
-      options: [
-        ...new Set(
-          classGroups
-            .map((group) => group?.optionId?.name)
-            .filter(Boolean),
-        ),
-      ].sort(),
+      years: getUnique(paymentList.map(getYear).filter((year) => year !== "Année inconnue")),
+      classes: getUnique(classGroups.map((group) => group?.classroomId?.name)),
+      cycles: getUnique(classGroups.map((group) => group?.cycleId?.name)),
+      sections: getUnique(sectionGroups.map((group) => group?.sectionId?.name)),
+      options: getUnique(optionGroups.map((group) => group?.optionId?.name)),
+      subCycles: getUnique(selectedSecondaryGroups.map((group) => group?.subCycle)),
+      pedagogicalGroups: getUnique(classGroups.map((group) => group?.name)),
+      paymentModes: getUnique(paymentList.map((payment) => payment?.paymentMode || "Espèces")),
+      months: getUnique(paymentList.map(getPaymentMonth)).sort(),
+      tranches: getUnique(paymentList.map((payment) => payment?.tranche)),
+      registerStatuses: getUnique(paymentList.map((payment) => payment?.registerId?.registerStatus || payment?.registerId?.status)),
     };
-  }, [paymentList]);
+  }, [paymentList, selectedCycle, selectedSection]);
+
+  const secondarySelected = isSecondaryCycle(selectedCycle);
 
   /* =====================================================
      SEARCH AND FILTER PAYMENTS
@@ -365,6 +400,22 @@ const ListPaid = () => {
       const matchesFeeType =
         !selectedFeeType ||
         payment?.feeType === selectedFeeType;
+      const paymentDate = getPaymentDateValue(payment);
+      const amount = getAmount(payment?.amountPaid);
+      const matchesSubCycle = !selectedSubCycle || getSubCycle(register) === selectedSubCycle;
+      const matchesPedagogicalGroup = !selectedPedagogicalGroup || getPedagogicalGroup(register) === selectedPedagogicalGroup;
+      const matchesPaymentMode = !selectedPaymentMode || (payment?.paymentMode || "Espèces") === selectedPaymentMode;
+      const matchesMonth = !selectedMonth || getPaymentMonth(payment) === selectedMonth;
+      const matchesTranche = !selectedTranche || String(payment?.tranche || "") === selectedTranche;
+      const matchesDateFrom = !dateFrom || (paymentDate && paymentDate >= dateFrom);
+      const matchesDateTo = !dateTo || (paymentDate && paymentDate <= dateTo);
+      const matchesMinAmount = minAmount === "" || amount >= Number(minAmount);
+      const matchesMaxAmount = maxAmount === "" || amount <= Number(maxAmount);
+      const status = String(
+        payment?.registerId?.registerStatus || payment?.registerId?.status || ""
+      );
+      const matchesRegisterStatus =
+        !selectedRegisterStatus || status === selectedRegisterStatus;
 
       return (
         matchesSearch &&
@@ -373,7 +424,17 @@ const ListPaid = () => {
         matchesCycle &&
         matchesSection &&
         matchesOption &&
-        matchesFeeType
+        matchesFeeType &&
+        matchesSubCycle &&
+        matchesPedagogicalGroup &&
+        matchesPaymentMode &&
+        matchesMonth &&
+        matchesTranche &&
+        matchesDateFrom &&
+        matchesDateTo &&
+        matchesMinAmount &&
+        matchesMaxAmount &&
+        matchesRegisterStatus
       );
     });
   }, [
@@ -385,6 +446,16 @@ const ListPaid = () => {
     selectedSection,
     selectedOption,
     selectedFeeType,
+    selectedSubCycle,
+    selectedPedagogicalGroup,
+    selectedPaymentMode,
+    selectedMonth,
+    selectedTranche,
+    dateFrom,
+    dateTo,
+    minAmount,
+    maxAmount,
+    selectedRegisterStatus,
   ]);
 
   /* =====================================================
@@ -423,6 +494,16 @@ const ListPaid = () => {
     setSelectedSection("");
     setSelectedOption("");
     setSelectedFeeType("");
+    setSelectedSubCycle("");
+    setSelectedPedagogicalGroup("");
+    setSelectedPaymentMode("");
+    setSelectedMonth("");
+    setSelectedTranche("");
+    setDateFrom("");
+    setDateTo("");
+    setMinAmount("");
+    setMaxAmount("");
+    setSelectedRegisterStatus("");
     setCurrentPage(1);
   };
 
@@ -432,7 +513,66 @@ const ListPaid = () => {
   };
 
   const handleExportPDF = () => {
-    window.print();
+    if (!filteredPayments.length) {
+      window.alert("Aucun paiement à exporter avec les filtres sélectionnés.");
+      return;
+    }
+
+    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const rows = filteredPayments.map((payment, index) => {
+      const register = payment?.registerId || {};
+      const student = register?.studentId || {};
+      const group = getClassGroup(register);
+
+      return [
+        index + 1,
+        getStudentName(student),
+        student?.matricule || "-",
+        group?.name || "-",
+        group?.cycleId?.name || "-",
+        group?.sectionId?.name || "-",
+        group?.optionId?.name || "-",
+        getYear(payment),
+        payment?.paymentNumber || "-",
+        getPaymentDate(payment?.date),
+        formatMoney(payment?.amountPaid),
+        payment?.paymentMode || "-",
+        getFeeTypeLabel(payment?.feeType),
+      ];
+    });
+
+    doc.setFontSize(16);
+    doc.text("LISTE DES PAIEMENTS", 14, 15);
+    doc.setFontSize(9);
+    doc.text(`Date d'édition : ${new Date().toLocaleDateString("fr-FR")}`, 14, 22);
+    doc.text(`Nombre de paiements : ${filteredPayments.length}`, 14, 28);
+    doc.text(`Total encaissé : ${formatMoney(filteredTotal)}`, 14, 34);
+
+    autoTable(doc, {
+      startY: 40,
+      head: [["N°", "Élève", "Matricule", "Groupe", "Cycle", "Section", "Option", "Année", "Reçu", "Date", "Montant", "Mode", "Type"]],
+      body: rows,
+      theme: "grid",
+      styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
+      headStyles: { fillColor: [12, 55, 91] },
+      margin: { left: 10, right: 10 },
+    });
+
+    // Affiche le PDF dans un nouvel onglet au lieu de déclencher un téléchargement.
+    const pdfBlob = doc.output("blob");
+    const pdfUrl = URL.createObjectURL(pdfBlob);
+    const previewWindow = window.open(pdfUrl, "_blank");
+
+    if (!previewWindow) {
+      URL.revokeObjectURL(pdfUrl);
+      window.alert("Le navigateur a bloqué le nouvel onglet. Autorise les fenêtres pop-up pour ce site puis réessaie.");
+      return;
+    }
+
+    previewWindow.opener = null;
+
+    // Laisser le temps au lecteur PDF d'ouvrir le blob avant de libérer l'URL.
+    window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
   };
 
   useEffect(() => {
@@ -445,6 +585,16 @@ const ListPaid = () => {
     selectedSection,
     selectedOption,
     selectedFeeType,
+    selectedSubCycle,
+    selectedPedagogicalGroup,
+    selectedPaymentMode,
+    selectedMonth,
+    selectedTranche,
+    dateFrom,
+    dateTo,
+    minAmount,
+    maxAmount,
+    selectedRegisterStatus,
   ]);
 
   /* =====================================================
@@ -690,7 +840,12 @@ const ListPaid = () => {
 
           <select
             value={selectedCycle}
-            onChange={(e) => setSelectedCycle(e.target.value)}
+            onChange={(e) => {
+              setSelectedCycle(e.target.value);
+              setSelectedSection("");
+              setSelectedOption("");
+              setSelectedSubCycle("");
+            }}
             className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3"
           >
             <option value="">Tous les cycles</option>
@@ -703,10 +858,14 @@ const ListPaid = () => {
 
           <select
             value={selectedSection}
-            onChange={(e) => setSelectedSection(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3"
+            disabled={!secondarySelected}
+            onChange={(e) => {
+              setSelectedSection(e.target.value);
+              setSelectedOption("");
+            }}
+            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <option value="">Toutes les sections</option>
+            <option value="">{secondarySelected ? "Toutes les sections" : "Choisir le cycle secondaire"}</option>
             {filterOptions.sections.map((section) => (
               <option key={section} value={section}>
                 {section}
@@ -716,10 +875,11 @@ const ListPaid = () => {
 
           <select
             value={selectedOption}
+            disabled={!secondarySelected}
             onChange={(e) => setSelectedOption(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3"
+            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <option value="">Toutes les options</option>
+            <option value="">{secondarySelected ? "Toutes les options" : "Choisir le cycle secondaire"}</option>
             {filterOptions.options.map((option) => (
               <option key={option} value={option}>
                 {option}
@@ -740,15 +900,47 @@ const ListPaid = () => {
             ))}
           </select>
 
-          <select
-            value={selectedFeeType}
-            onChange={(e) => setSelectedFeeType(e.target.value)}
-            className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3"
-          >
+          <select value={selectedSubCycle} disabled={!secondarySelected} onChange={(e) => setSelectedSubCycle(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3 disabled:opacity-50 disabled:cursor-not-allowed">
+            <option value="">{secondarySelected ? "Tous les sous-cycles" : "Choisir le cycle secondaire"}</option>
+            {filterOptions.subCycles.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={selectedPedagogicalGroup} onChange={(e) => setSelectedPedagogicalGroup(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
+            <option value="">Tous les groupes pédagogiques</option>
+            {filterOptions.pedagogicalGroups.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={selectedFeeType} onChange={(e) => setSelectedFeeType(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
             <option value="">Tous les frais</option>
             <option value="REGISTRATION">Frais d'inscription</option>
             <option value="TUITION">Frais scolaires</option>
           </select>
+          <select value={selectedPaymentMode} onChange={(e) => setSelectedPaymentMode(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
+            <option value="">Tous les modes</option>
+            {filterOptions.paymentModes.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
+            <option value="">Tous les mois</option>
+            {filterOptions.months.map((value) => <option key={value} value={value}>{["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"][Number(value)-1]}</option>)}
+          </select>
+          <select value={selectedTranche} onChange={(e) => setSelectedTranche(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
+            <option value="">Toutes les tranches</option>
+            {filterOptions.tranches.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={selectedRegisterStatus} onChange={(e) => setSelectedRegisterStatus(e.target.value)} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3">
+            <option value="">Tous les statuts d'inscription</option>
+            {filterOptions.registerStatuses.map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <label className="text-xs text-gray-500">Date du paiement - du
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3" />
+          </label>
+          <label className="text-xs text-gray-500">Date du paiement - au
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} min={dateFrom || undefined} className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3" />
+          </label>
+          <label className="text-xs text-gray-500">Montant minimum ($)
+            <input type="number" min="0" value={minAmount} onChange={(e) => setMinAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3" placeholder="0" />
+          </label>
+          <label className="text-xs text-gray-500">Montant maximum ($)
+            <input type="number" min="0" value={maxAmount} onChange={(e) => setMaxAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 dark:bg-gray-800 p-3" placeholder="Illimité" />
+          </label>
         </div>
 
         <div className="mt-6 flex flex-col sm:flex-row justify-between gap-3">
@@ -859,7 +1051,7 @@ const ListPaid = () => {
                       </td>
 
                       <td className="text-center px-4 py-4">
-                        {group?.classroomId?.name || "-"}
+                        {group?.name || "-"}
                       </td>
 
                       <td className="text-center px-4 py-4">
